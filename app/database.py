@@ -1,4 +1,4 @@
-"""SQLite connection and schema setup."""
+"""SQLite connection and schema setup, including migrations for older databases."""
 import os
 import sqlite3
 from pathlib import Path
@@ -14,10 +14,32 @@ CREATE TABLE IF NOT EXISTS applications (
     date_applied TEXT,
     status TEXT NOT NULL DEFAULT 'applied',
     notes TEXT,
+    deadline TEXT,
+    follow_up_date TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 )
 """
+
+CREATE_CONTACTS_SQL = """
+CREATE TABLE IF NOT EXISTS contacts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    application_id INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    email TEXT,
+    phone TEXT,
+    linkedin TEXT,
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+)
+"""
+
+# Columns added after Day 1. Databases created by Day 1 don't have them yet.
+ADDED_APPLICATION_COLUMNS = {
+    "deadline": "TEXT",
+    "follow_up_date": "TEXT",
+}
 
 
 def get_db_path() -> str:
@@ -27,9 +49,28 @@ def get_db_path() -> str:
 def get_connection() -> sqlite3.Connection:
     conn = sqlite3.connect(get_db_path())
     conn.row_factory = sqlite3.Row
+    # SQLite leaves foreign keys off by default; needed for ON DELETE CASCADE.
+    conn.execute("PRAGMA foreign_keys = ON")
     return conn
+
+
+def _existing_columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def migrate(conn: sqlite3.Connection) -> None:
+    """Bring an existing database up to the current schema without losing rows."""
+    columns = _existing_columns(conn, "applications")
+    for name, col_type in ADDED_APPLICATION_COLUMNS.items():
+        if name not in columns:
+            conn.execute(f"ALTER TABLE applications ADD COLUMN {name} {col_type}")
+    conn.execute(CREATE_CONTACTS_SQL)
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_contacts_application_id ON contacts(application_id)"
+    )
 
 
 def init_db() -> None:
     with get_connection() as conn:
         conn.execute(CREATE_TABLE_SQL)
+        migrate(conn)

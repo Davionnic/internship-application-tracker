@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Internship Application Tracker</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1f2328;
+      --muted: #6b7280;
+      --border: #e3e6ea;
+      --overdue: #b42318;
+      --soon: #b54708;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem 1rem;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    main { max-width: 960px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem; }
+    h1 { font-size: 1.6rem; margin: 0; }
+    h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
+    a { color: #1d4ed8; }
+    .muted { color: var(--muted); }
+    section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      margin-top: 1.25rem;
+    }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .75rem; }
+    .stat { border: 1px solid var(--border); border-radius: 8px; padding: .6rem .8rem; }
+    .stat .n { font-size: 1.5rem; font-weight: 600; }
+    .stat .label { color: var(--muted); font-size: .85rem; text-transform: capitalize; }
+    .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+    @media (max-width: 640px) { .columns { grid-template-columns: 1fr; } }
+    table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+    th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 500; font-size: .85rem; }
+    ul.due { list-style: none; padding: 0; margin: 0; }
+    ul.due li { padding: .4rem 0; border-bottom: 1px solid var(--border); }
+    ul.due li:last-child { border-bottom: none; }
+    .overdue h2 { color: var(--overdue); }
+    .soon h2 { color: var(--soon); }
+    .badge { display: inline-block; padding: 0 .5rem; border-radius: 999px; background: #eef2ff; font-size: .8rem; }
+    .table-wrap { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Internship Application Tracker</h1>
+      <span class="muted"><a href="/docs">API docs</a></span>
+    </header>
+    <p id="error" class="overdue" hidden></p>
+
+    <section>
+      <h2>Applications by status</h2>
+      <div id="status-cards" class="cards"></div>
+    </section>
+
+    <section>
+      <div class="columns">
+        <div class="overdue">
+          <h2>Overdue</h2>
+          <ul id="overdue" class="due"></ul>
+        </div>
+        <div class="soon">
+          <h2>Due in the next <span id="days">7</span> days</h2>
+          <ul id="due-soon" class="due"></ul>
+        </div>
+      </div>
+      <p class="muted" style="margin-bottom:0">Deadlines and follow-ups. Closed applications (offer, rejected, withdrawn) are not shown.</p>
+    </section>
+
+    <section>
+      <h2>All applications</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Company</th><th>Role</th><th>Status</th><th>Applied</th>
+              <th>Deadline</th><th>Follow-up</th><th>Contacts</th>
+            </tr>
+          </thead>
+          <tbody id="applications"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STATUSES = ["applied", "assessment", "interview", "offer", "rejected", "withdrawn"];
+    const DAYS = 7;
+
+    // Build DOM nodes instead of innerHTML so stored text is never parsed as HTML.
+    function el(tag, text, className) {
+      const node = document.createElement(tag);
+      if (text !== undefined && text !== null) node.textContent = text;
+      if (className) node.className = className;
+      return node;
+    }
+
+    async function getJSON(url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`${url} returned ${response.status}`);
+      return response.json();
+    }
+
+    function kindLabel(kind) {
+      return kind === "follow_up" ? "Follow-up" : "Deadline";
+    }
+
+    function renderDue(listId, items, emptyText) {
+      const list = document.getElementById(listId);
+      list.replaceChildren();
+      if (items.length === 0) {
+        list.appendChild(el("li", emptyText, "muted"));
+        return;
+      }
+      for (const item of items) {
+        const li = el("li");
+        li.appendChild(el("strong", `${item.company} · ${item.role}`));
+        let when;
+        if (item.days_left < 0) when = `${-item.days_left} day(s) ago`;
+        else if (item.days_left === 0) when = "today";
+        else when = `in ${item.days_left} day(s)`;
+        li.appendChild(el("div", `${kindLabel(item.kind)}: ${item.date} (${when})`, "muted"));
+        list.appendChild(li);
+      }
+    }
+
+    async function load() {
+      document.getElementById("days").textContent = DAYS;
+      try {
+        const [applications, due] = await Promise.all([
+          getJSON("/applications"),
+          getJSON(`/applications/due?days=${DAYS}`),
+        ]);
+        const contacts = await Promise.all(
+          applications.map((a) => getJSON(`/applications/${a.id}/contacts`))
+        );
+
+        const cards = document.getElementById("status-cards");
+        cards.replaceChildren();
+        const total = el("div", null, "stat");
+        total.append(el("div", applications.length, "n"), el("div", "total", "label"));
+        cards.appendChild(total);
+        for (const status of STATUSES) {
+          const card = el("div", null, "stat");
+          const count = applications.filter((a) => a.status === status).length;
+          card.append(el("div", count, "n"), el("div", status, "label"));
+          cards.appendChild(card);
+        }
+
+        renderDue("overdue", due.overdue, "Nothing overdue.");
+        renderDue("due-soon", due.due_soon, "Nothing due soon.");
+
+        const tbody = document.getElementById("applications");
+        tbody.replaceChildren();
+        if (applications.length === 0) {
+          const row = el("tr");
+          const cell = el("td", "No applications yet. Add one with POST /applications.", "muted");
+          cell.colSpan = 7;
+          row.appendChild(cell);
+          tbody.appendChild(row);
+        }
+        applications.forEach((a, i) => {
+          const row = el("tr");
+          const company = el("td");
+          if (a.link) {
+            const link = el("a", a.company);
+            link.href = a.link;
+            link.rel = "noopener noreferrer";
+            link.target = "_blank";
+            company.appendChild(link);
+          } else {
+            company.textContent = a.company;
+          }
+          row.appendChild(company);
+          row.appendChild(el("td", a.role));
+          const statusCell = el("td");
+          statusCell.appendChild(el("span", a.status, "badge"));
+          row.appendChild(statusCell);
+          row.appendChild(el("td", a.date_applied || "—"));
+          row.appendChild(el("td", a.deadline || "—"));
+          row.appendChild(el("td", a.follow_up_date || "—"));
+          const names = contacts[i].map((c) => c.name).join(", ");
+          row.appendChild(el("td", names || "—"));
+          tbody.appendChild(row);
+        });
+      } catch (err) {
+        const box = document.getElementById("error");
+        box.hidden = false;
+        box.textContent = `Could not load the dashboard: ${err.message}`;
+      }
+    }
+
+    load();
+  </script>
+</body>
+</html>
