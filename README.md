@@ -3,7 +3,7 @@
 A small API for keeping track of internship applications: which company and role
 I applied to, the job link, when I applied, where the application stands, and notes.
 
-**Stack:** Python, FastAPI, SQLite
+**Stack:** Python, FastAPI, SQLite, pytest, Docker
 
 ## Day 1: project setup and CRUD
 
@@ -93,6 +93,62 @@ curl -X POST http://127.0.0.1:8000/applications/1/contacts \
 
 Then open http://127.0.0.1:8000/dashboard.
 
+## Day 3: pytest coverage, Docker Compose, README diagram and screenshots
+
+- Added shared fixtures in `tests/conftest.py`. Every test runs
+  against its own temporary SQLite file (via `TRACKER_DB_PATH`), so the real
+  `tracker.db` is never touched.
+- Added `tests/test_day3.py` with coverage for cases the earlier tests missed:
+  validation errors (empty or too-long fields, bad status, bad dates, due window
+  out of range), 404s on every application and contact route, partial `PATCH`,
+  clearing optional fields with `null`, contact cascade delete at the database
+  level, due-window boundaries (yesterday, today, the last day of the window,
+  the day after, `days=0`), closed applications that are reopened, the dashboard
+  HTML and OpenAPI schema, and migrating a Day 1 database without losing rows.
+- Added a `Dockerfile` (Python 3.12 slim, dependencies installed before the code
+  is copied for layer caching, runs as a non-root user, health check on `/`), a
+  `.dockerignore`, and a `docker-compose.yml` that serves the app on port 8000
+  and keeps `tracker.db` in the named volume `tracker_data`.
+- Documented the architecture with a diagram and added screenshots of the
+  dashboard and the Swagger UI.
+
+### Architecture
+
+```mermaid
+flowchart LR
+    B["Browser<br/>/dashboard, /docs"] --> API
+    C["curl / HTTP client"] --> API
+    subgraph D["Docker container (port 8000)"]
+        API["FastAPI routes<br/>applications, due list,<br/>contacts, dashboard"] --> DB[("SQLite<br/>/data/tracker.db")]
+    end
+    DB --- V[("Named volume<br/>tracker_data")]
+```
+
+The dashboard page is plain HTML and JavaScript. It loads its data from the
+same JSON endpoints (`/applications`, `/applications/due`,
+`/applications/{id}/contacts`) that API clients use.
+
+### Screenshots
+
+Dashboard (`/dashboard`) with sample applications and recruiter contacts:
+
+![Dashboard showing applications by status, overdue and due-soon items, and the applications table](docs/screenshots/dashboard.png)
+
+Swagger UI (`/docs`):
+
+![Swagger UI listing the health, applications and contacts endpoints](docs/screenshots/docs.png)
+
+## Run with Docker Compose
+
+```bash
+docker compose up --build
+```
+
+Then open http://127.0.0.1:8000/dashboard or http://127.0.0.1:8000/docs.
+The database is stored in the `tracker_data` volume, so it survives
+`docker compose restart` and `docker compose down`. To delete the data too, run
+`docker compose down -v`.
+
 ## Run it
 
 ```bash
@@ -126,6 +182,10 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
+Or run a single day's tests, for example `pytest tests/test_day3.py -v`.
+Each test uses a temporary database, so running the tests does not change
+`tracker.db`.
+
 ## Project layout
 
 ```
@@ -137,6 +197,13 @@ app/
   static/
     dashboard.html  # dashboard page served at /dashboard
 tests/
+  conftest.py   # shared fixtures: temporary database and test client
   test_api.py   # Day 1
   test_day2.py  # Day 2
+  test_day3.py  # Day 3
+docs/
+  screenshots/  # dashboard and Swagger UI screenshots
+Dockerfile          # Python 3.12 slim image, runs as a non-root user
+.dockerignore
+docker-compose.yml  # app on port 8000, tracker.db in the tracker_data volume
 ```

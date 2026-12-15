@@ -1,0 +1,15 @@
+services:
+  tracker:
+    build: .
+    image: internship-application-tracker
+    container_name: internship-application-tracker
+    ports:
+      - "8000:8000"
+    environment:
+      TRACKER_DB_PATH: /data/tracker.db
+    volumes:
+      - tracker_data:/data
+    restart: unless-stopped
+
+volumes:
+  tracker_data:
