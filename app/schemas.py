@@ -1,7 +1,9 @@
 from datetime import date
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints
 
 
 class Status(str, Enum):
@@ -13,13 +15,18 @@ class Status(str, Enum):
     withdrawn = "withdrawn"
 
 
+# Required text fields: surrounding whitespace is removed, and a value that is
+# only whitespace is rejected instead of being stored as a blank name.
+RequiredText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
 # Applications in these statuses no longer need deadline or follow-up reminders.
 CLOSED_STATUSES = frozenset({Status.offer, Status.rejected, Status.withdrawn})
 
 
 class ApplicationCreate(BaseModel):
-    company: str = Field(min_length=1, max_length=200)
-    role: str = Field(min_length=1, max_length=200)
+    company: RequiredText
+    role: RequiredText
     link: HttpUrl | None = None
     date_applied: date | None = None
     status: Status = Status.applied
@@ -29,8 +36,8 @@ class ApplicationCreate(BaseModel):
 
 
 class ApplicationUpdate(BaseModel):
-    company: str | None = Field(default=None, min_length=1, max_length=200)
-    role: str | None = Field(default=None, min_length=1, max_length=200)
+    company: RequiredText | None = None
+    role: RequiredText | None = None
     link: HttpUrl | None = None
     date_applied: date | None = None
     status: Status | None = None
@@ -78,7 +85,7 @@ class DueOut(BaseModel):
 
 
 class ContactCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
+    name: RequiredText
     email: str | None = Field(default=None, max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     phone: str | None = Field(default=None, max_length=50)
     linkedin: HttpUrl | None = None
@@ -86,7 +93,7 @@ class ContactCreate(BaseModel):
 
 
 class ContactUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=200)
+    name: RequiredText | None = None
     email: str | None = Field(default=None, max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     phone: str | None = Field(default=None, max_length=50)
     linkedin: HttpUrl | None = None

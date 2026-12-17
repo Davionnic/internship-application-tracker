@@ -207,3 +207,14 @@ Dockerfile          # Python 3.12 slim image, runs as a non-root user
 .dockerignore
 docker-compose.yml  # app on port 8000, tracker.db in the tracker_data volume
 ```
+
+## Fixes after the Day 3 build
+
+- Ids outside SQLite's signed 64-bit range (for example
+  `/applications/99999999999999999999999`) used to crash with a 500 error.
+  They now return 422 on every application and contact route. Missing ids
+  inside the range still return 404.
+- `company`, `role` and contact `name` now have surrounding whitespace removed,
+  and a value made only of whitespace is rejected with 422 instead of being
+  stored as a blank name.
+- Regression tests for both fixes are in `tests/test_validation_fixes.py`.

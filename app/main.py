@@ -3,8 +3,10 @@ import sqlite3
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query, Response, status
+from fastapi import Path as PathParam
 from fastapi.responses import HTMLResponse
 
 from .database import get_connection, init_db
@@ -24,6 +26,13 @@ DASHBOARD_FILE = Path(__file__).resolve().parent / "static" / "dashboard.html"
 
 DATE_FIELDS = ("date_applied", "deadline", "follow_up_date")
 URL_FIELDS = ("link", "linkedin")
+
+# SQLite INTEGER is a signed 64-bit value. An id outside this range used to make
+# sqlite3 raise OverflowError, which surfaced as a 500; reject it with 422 instead.
+SQLITE_INT_MIN = -(2**63)
+SQLITE_INT_MAX = 2**63 - 1
+ApplicationId = Annotated[int, PathParam(ge=SQLITE_INT_MIN, le=SQLITE_INT_MAX)]
+ContactId = Annotated[int, PathParam(ge=SQLITE_INT_MIN, le=SQLITE_INT_MAX)]
 
 
 @asynccontextmanager
@@ -176,13 +185,13 @@ def list_due(days: int = Query(default=7, ge=0, le=365, description="Look-ahead 
 
 
 @app.get("/applications/{application_id}", response_model=ApplicationOut, tags=["applications"])
-def get_application(application_id: int):
+def get_application(application_id: ApplicationId):
     with get_connection() as conn:
         return row_to_dict(fetch_or_404(conn, application_id))
 
 
 @app.patch("/applications/{application_id}", response_model=ApplicationOut, tags=["applications"])
-def update_application(application_id: int, payload: ApplicationUpdate):
+def update_application(application_id: ApplicationId, payload: ApplicationUpdate):
     changes = to_db_values(payload.model_dump(exclude_unset=True))
     # company, role and status cannot be cleared to null
     for field in ("company", "role", "status"):
@@ -196,7 +205,7 @@ def update_application(application_id: int, payload: ApplicationUpdate):
 
 
 @app.delete("/applications/{application_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["applications"])
-def delete_application(application_id: int):
+def delete_application(application_id: ApplicationId):
     with get_connection() as conn:
         fetch_or_404(conn, application_id)
         # Delete contacts explicitly as well as relying on ON DELETE CASCADE.
@@ -214,7 +223,7 @@ def delete_application(application_id: int):
     status_code=status.HTTP_201_CREATED,
     tags=["contacts"],
 )
-def create_contact(application_id: int, payload: ContactCreate):
+def create_contact(application_id: ApplicationId, payload: ContactCreate):
     with get_connection() as conn:
         fetch_or_404(conn, application_id)
         values = to_db_values(payload.model_dump())
@@ -228,7 +237,7 @@ def create_contact(application_id: int, payload: ContactCreate):
     response_model=list[ContactOut],
     tags=["contacts"],
 )
-def list_contacts(application_id: int):
+def list_contacts(application_id: ApplicationId):
     with get_connection() as conn:
         fetch_or_404(conn, application_id)
         rows = conn.execute(
@@ -238,13 +247,13 @@ def list_contacts(application_id: int):
 
 
 @app.get("/contacts/{contact_id}", response_model=ContactOut, tags=["contacts"])
-def get_contact(contact_id: int):
+def get_contact(contact_id: ContactId):
     with get_connection() as conn:
         return row_to_dict(fetch_contact_or_404(conn, contact_id))
 
 
 @app.patch("/contacts/{contact_id}", response_model=ContactOut, tags=["contacts"])
-def update_contact(contact_id: int, payload: ContactUpdate):
+def update_contact(contact_id: ContactId, payload: ContactUpdate):
     changes = to_db_values(payload.model_dump(exclude_unset=True))
     if "name" in changes and changes["name"] is None:
         raise HTTPException(status_code=422, detail="name cannot be null")
@@ -255,7 +264,7 @@ def update_contact(contact_id: int, payload: ContactUpdate):
 
 
 @app.delete("/contacts/{contact_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["contacts"])
-def delete_contact(contact_id: int):
+def delete_contact(contact_id: ContactId):
     with get_connection() as conn:
         fetch_contact_or_404(conn, contact_id)
         conn.execute("DELETE FROM contacts WHERE id = ?", (contact_id,))
