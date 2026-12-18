@@ -218,3 +218,33 @@ docker-compose.yml  # app on port 8000, tracker.db in the tracker_data volume
   and a value made only of whitespace is rejected with 422 instead of being
   stored as a blank name.
 - Regression tests for both fixes are in `tests/test_validation_fixes.py`.
+
+## Search, sorting and CSV export
+
+`GET /applications` accepts optional search and sorting parameters, and the
+filtered list can be downloaded as a CSV file for a spreadsheet.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/applications?q=backend` | Search company, role and notes (case-insensitive) |
+| GET | `/applications?q=backend&status=applied` | Combine search with the status filter |
+| GET | `/applications?sort=deadline` | Sort by `id` (default), `company`, `role`, `status`, `date_applied`, `deadline`, `follow_up_date` or `updated_at` |
+| GET | `/applications?sort=company&order=desc` | Sort descending (`order` is `asc` by default) |
+| GET | `/applications/export.csv` | Download applications as `applications.csv` |
+
+- In a search, `%` and `_` are matched literally, so `q=50%` only finds text
+  that contains `50%`.
+- When sorting by a date column, applications without that date are listed
+  last in both directions. Ties are broken by id.
+- An unknown `sort` or `order` value returns 422.
+- The CSV export takes the same `status`, `q`, `sort` and `order` parameters
+  as the list. It starts with a UTF-8 byte order mark so Excel shows accented
+  names correctly, and values with commas, quotes or line breaks are quoted.
+
+Example:
+
+```bash
+curl -OJ "http://localhost:8000/applications/export.csv?status=interview&sort=deadline"
+```
+
+Tests for these features are in `tests/test_search_sort_export.py`.

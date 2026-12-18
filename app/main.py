@@ -1,4 +1,6 @@
 """Internship application tracker API (Day 2)."""
+import csv
+import io
 import sqlite3
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
@@ -7,7 +9,7 @@ from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query, Response, status
 from fastapi import Path as PathParam
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 
 from .database import get_connection, init_db
 from .schemas import (
@@ -19,6 +21,8 @@ from .schemas import (
     ContactOut,
     ContactUpdate,
     DueOut,
+    SortField,
+    SortOrder,
     Status,
 )
 
@@ -104,6 +108,52 @@ def update_row(conn: sqlite3.Connection, table: str, row_id: int, changes: dict)
     )
 
 
+# Columns that GET /applications and the CSV export can sort by. The values are
+# fixed strings from the SortField enum, never raw user input, so they are safe
+# to put into the ORDER BY clause.
+SORT_COLUMNS = {field.value for field in SortField}
+
+
+def escape_like(text: str) -> str:
+    """Escape LIKE wildcards so a search for "50%" or "a_b" matches literally."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def query_applications(
+    conn: sqlite3.Connection,
+    status_filter: Status | None,
+    search: str | None,
+    sort: SortField,
+    order: SortOrder,
+) -> list[sqlite3.Row]:
+    clauses: list[str] = []
+    params: list = []
+    if status_filter is not None:
+        clauses.append("status = ?")
+        params.append(status_filter.value)
+    if search:
+        # Case-insensitive for ASCII letters (SQLite's default LIKE behaviour).
+        pattern = f"%{escape_like(search)}%"
+        clauses.append(
+            "(company LIKE ? ESCAPE '\\' OR role LIKE ? ESCAPE '\\' "
+            "OR COALESCE(notes, '') LIKE ? ESCAPE '\\')"
+        )
+        params.extend([pattern, pattern, pattern])
+
+    query = "SELECT * FROM applications"
+    if clauses:
+        query += " WHERE " + " AND ".join(clauses)
+    column = sort.value if sort.value in SORT_COLUMNS else "id"
+    direction = "DESC" if order == SortOrder.desc else "ASC"
+    if column == "id":
+        query += f" ORDER BY id {direction}"
+    else:
+        # Rows without a value for the sort column go last in both directions,
+        # and ties are broken by id so the order is stable.
+        query += f" ORDER BY {column} IS NULL, {column} {direction}, id"
+    return conn.execute(query, params).fetchall()
+
+
 @app.get("/", tags=["health"])
 def root():
     return {"message": "Internship Application Tracker API", "docs": "/docs", "dashboard": "/dashboard"}
@@ -130,16 +180,75 @@ def create_application(payload: ApplicationCreate):
         return row_to_dict(fetch_or_404(conn, new_id))
 
 
+SearchQuery = Annotated[
+    str | None,
+    Query(
+        alias="q",
+        max_length=200,
+        description="Case-insensitive text to find in the company, role or notes",
+    ),
+]
+
+
 @app.get("/applications", response_model=list[ApplicationOut], tags=["applications"])
-def list_applications(status_filter: Status | None = Query(default=None, alias="status")):
-    query = "SELECT * FROM applications"
-    params: tuple = ()
-    if status_filter is not None:
-        query += " WHERE status = ?"
-        params = (status_filter.value,)
-    query += " ORDER BY id"
+def list_applications(
+    status_filter: Status | None = Query(default=None, alias="status"),
+    q: SearchQuery = None,
+    sort: SortField = Query(default=SortField.id, description="Column to sort by"),
+    order: SortOrder = Query(default=SortOrder.asc, description="Sort direction"),
+):
+    search = q.strip() if q else None
     with get_connection() as conn:
-        return [row_to_dict(r) for r in conn.execute(query, params).fetchall()]
+        rows = query_applications(conn, status_filter, search, sort, order)
+        return [row_to_dict(r) for r in rows]
+
+
+CSV_COLUMNS = (
+    "id",
+    "company",
+    "role",
+    "status",
+    "date_applied",
+    "deadline",
+    "follow_up_date",
+    "link",
+    "notes",
+    "created_at",
+    "updated_at",
+)
+
+
+# Declared before /applications/{application_id} so "export.csv" is not parsed as an id.
+@app.get(
+    "/applications/export.csv",
+    response_class=StreamingResponse,
+    tags=["applications"],
+    responses={200: {"content": {"text/csv": {}}, "description": "Applications as a CSV file"}},
+)
+def export_applications_csv(
+    status_filter: Status | None = Query(default=None, alias="status"),
+    q: SearchQuery = None,
+    sort: SortField = Query(default=SortField.id, description="Column to sort by"),
+    order: SortOrder = Query(default=SortOrder.asc, description="Sort direction"),
+):
+    """Download applications as CSV, with the same filters and sorting as GET /applications."""
+    search = q.strip() if q else None
+    with get_connection() as conn:
+        rows = query_applications(conn, status_filter, search, sort, order)
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\r\n")
+    writer.writerow(CSV_COLUMNS)
+    for row in rows:
+        writer.writerow(["" if row[col] is None else row[col] for col in CSV_COLUMNS])
+
+    # UTF-8 BOM so spreadsheet apps such as Excel show accented names correctly.
+    body = "\ufeff" + buffer.getvalue()
+    return StreamingResponse(
+        iter([body]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="applications.csv"'},
+    )
 
 
 # Declared before /applications/{application_id} so "due" is not parsed as an id.

@@ -20,6 +20,22 @@ class Status(str, Enum):
 RequiredText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
+class SortField(str, Enum):
+    id = "id"
+    company = "company"
+    role = "role"
+    status = "status"
+    date_applied = "date_applied"
+    deadline = "deadline"
+    follow_up_date = "follow_up_date"
+    updated_at = "updated_at"
+
+
+class SortOrder(str, Enum):
+    asc = "asc"
+    desc = "desc"
+
+
 # Applications in these statuses no longer need deadline or follow-up reminders.
 CLOSED_STATUSES = frozenset({Status.offer, Status.rejected, Status.withdrawn})
 
