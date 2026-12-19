@@ -247,6 +247,10 @@ filtered list can be downloaded as a CSV file for a spreadsheet.
 - The CSV export takes the same `status`, `q`, `sort` and `order` parameters
   as the list. It starts with a UTF-8 byte order mark so Excel shows accented
   names correctly, and values with commas, quotes or line breaks are quoted.
+- Text cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return are
+  prefixed with an apostrophe (`'`) in the CSV, so spreadsheet apps show them as
+  text instead of running them as formulas. Tests for this are in
+  `tests/test_csv_formula_safety.py`.
 
 Example:
 

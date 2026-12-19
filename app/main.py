@@ -205,6 +205,19 @@ def list_applications(
         return [row_to_dict(r) for r in rows]
 
 
+# Spreadsheet apps treat a cell that starts with one of these characters as a
+# formula. Company names, roles and notes come from user input (or pasted job
+# posts), so a value such as =HYPERLINK(...) could run when the export is opened.
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe(value):
+    """Prefix formula-like text with an apostrophe so spreadsheets show it as text."""
+    if isinstance(value, str) and value.startswith(FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
 CSV_COLUMNS = (
     "id",
     "company",
@@ -242,7 +255,7 @@ def export_applications_csv(
     writer = csv.writer(buffer, lineterminator="\r\n")
     writer.writerow(CSV_COLUMNS)
     for row in rows:
-        writer.writerow(["" if row[col] is None else row[col] for col in CSV_COLUMNS])
+        writer.writerow(["" if row[col] is None else csv_safe(row[col]) for col in CSV_COLUMNS])
 
     # UTF-8 BOM so spreadsheet apps such as Excel show accented names correctly.
     body = "\ufeff" + buffer.getvalue()
