@@ -1,6 +1,8 @@
 """SQLite connection and schema setup, including migrations for older databases."""
 import os
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "tracker.db"
@@ -46,12 +48,24 @@ def get_db_path() -> str:
     return os.environ.get("TRACKER_DB_PATH", str(DEFAULT_DB_PATH))
 
 
-def get_connection() -> sqlite3.Connection:
+@contextmanager
+def get_connection() -> Iterator[sqlite3.Connection]:
+    """Open a connection, commit or roll back the transaction, then close it.
+
+    Using a sqlite3 connection as a context manager ("with sqlite3.connect(...)")
+    only ends the transaction; it does not close the connection. Every request
+    opens a connection, so the old code left connections open until Python's
+    garbage collector happened to free them.
+    """
     conn = sqlite3.connect(get_db_path())
     conn.row_factory = sqlite3.Row
-    # SQLite leaves foreign keys off by default; needed for ON DELETE CASCADE.
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+    try:
+        # SQLite leaves foreign keys off by default; needed for ON DELETE CASCADE.
+        conn.execute("PRAGMA foreign_keys = ON")
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def _existing_columns(conn: sqlite3.Connection, table: str) -> set[str]:
