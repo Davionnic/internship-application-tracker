@@ -13,6 +13,7 @@ from fastapi.responses import HTMLResponse, StreamingResponse
 
 from .database import get_connection, init_db
 from .schemas import (
+    NoNul,
     CLOSED_STATUSES,
     ApplicationCreate,
     ApplicationOut,
@@ -182,6 +183,7 @@ def create_application(payload: ApplicationCreate):
 
 SearchQuery = Annotated[
     str | None,
+    NoNul,
     Query(
         alias="q",
         max_length=200,

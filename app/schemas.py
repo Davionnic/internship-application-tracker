@@ -3,7 +3,7 @@ from enum import Enum
 
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, HttpUrl, StringConstraints
 
 
 class Status(str, Enum):
@@ -15,9 +15,32 @@ class Status(str, Enum):
     withdrawn = "withdrawn"
 
 
+def reject_nul(value: str) -> str:
+    """Reject NUL (\x00) characters.
+
+    SQLite stores a NUL inside text, but its string functions (including LIKE,
+    which search uses) stop at the first NUL. A note such as "before\x00after"
+    was stored and exported to CSV, yet "after" could never be found by search.
+    """
+    if "\x00" in value:
+        raise ValueError("NUL characters (\x00) are not allowed")
+    return value
+
+
+NoNul = AfterValidator(reject_nul)
+
 # Required text fields: surrounding whitespace is removed, and a value that is
 # only whitespace is rejected instead of being stored as a blank name.
-RequiredText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+RequiredText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200), NoNul
+]
+
+# Free-text fields (notes, phone, email). Newlines and tabs are fine, NUL is not.
+NotesText = Annotated[str, StringConstraints(max_length=2000), NoNul]
+PhoneText = Annotated[str, StringConstraints(max_length=50), NoNul]
+EmailText = Annotated[
+    str, StringConstraints(max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$"), NoNul
+]
 
 
 class SortField(str, Enum):
@@ -46,7 +69,7 @@ class ApplicationCreate(BaseModel):
     link: HttpUrl | None = None
     date_applied: date | None = None
     status: Status = Status.applied
-    notes: str | None = Field(default=None, max_length=2000)
+    notes: NotesText | None = None
     deadline: date | None = Field(default=None, description="Application deadline (YYYY-MM-DD)")
     follow_up_date: date | None = Field(default=None, description="When to follow up (YYYY-MM-DD)")
 
@@ -57,7 +80,7 @@ class ApplicationUpdate(BaseModel):
     link: HttpUrl | None = None
     date_applied: date | None = None
     status: Status | None = None
-    notes: str | None = Field(default=None, max_length=2000)
+    notes: NotesText | None = None
     deadline: date | None = None
     follow_up_date: date | None = None
 
@@ -102,18 +125,18 @@ class DueOut(BaseModel):
 
 class ContactCreate(BaseModel):
     name: RequiredText
-    email: str | None = Field(default=None, max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-    phone: str | None = Field(default=None, max_length=50)
+    email: EmailText | None = None
+    phone: PhoneText | None = None
     linkedin: HttpUrl | None = None
-    notes: str | None = Field(default=None, max_length=2000)
+    notes: NotesText | None = None
 
 
 class ContactUpdate(BaseModel):
     name: RequiredText | None = None
-    email: str | None = Field(default=None, max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-    phone: str | None = Field(default=None, max_length=50)
+    email: EmailText | None = None
+    phone: PhoneText | None = None
     linkedin: HttpUrl | None = None
-    notes: str | None = Field(default=None, max_length=2000)
+    notes: NotesText | None = None
 
 
 class ContactOut(BaseModel):

@@ -218,6 +218,13 @@ docker-compose.yml  # app on port 8000, tracker.db in the tracker_data volume
   and a value made only of whitespace is rejected with 422 instead of being
   stored as a blank name.
 - Regression tests for both fixes are in `tests/test_validation_fixes.py`.
+- Text containing a NUL character (`\x00`) used to be accepted and stored in
+  application and contact fields, and it appeared in the CSV export. Because
+  SQLite's `LIKE` stops at the first NUL, the text after it could never be found
+  by search. NUL characters are now rejected with 422 in `company`, `role`,
+  `notes`, contact `name`, `email`, `phone` and `notes`, and in the search
+  query `q`. Newlines and tabs in notes are still allowed. Regression tests are
+  in `tests/test_nul_validation.py`.
 
 ## Search, sorting and CSV export
 
