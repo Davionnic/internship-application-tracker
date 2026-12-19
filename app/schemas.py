@@ -61,8 +61,8 @@ def reject_numeric_date(value):
     return value
 
 
-# Date fields: ISO date strings such as "2026-12-19" (a time part, which
-# must be midnight) is allowed and dropped). Numeric Unix timestamps are rejected.
+# Date fields: ISO date strings such as "2026-12-19" (a time part is allowed if
+# it is midnight, and is dropped). Numeric Unix timestamps are rejected.
 IsoDate = Annotated[date, BeforeValidator(reject_numeric_date)]
 
 

@@ -201,6 +201,12 @@ tests/
   test_api.py   # Day 1
   test_day2.py  # Day 2
   test_day3.py  # Day 3
+  test_validation_fixes.py       # id range and blank name fixes
+  test_nul_validation.py         # NUL character rejection
+  test_csv_formula_safety.py     # formula-safe CSV export
+  test_date_validation.py        # date fields reject Unix timestamps
+  test_database_connections.py   # connections are closed after each request
+  test_search_sort_export.py     # search, sorting and CSV export
 docs/
   screenshots/  # dashboard and Swagger UI screenshots
 Dockerfile          # Python 3.12 slim image, runs as a non-root user
@@ -238,7 +244,7 @@ filtered list can be downloaded as a CSV file for a spreadsheet.
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| GET | `/applications?q=backend` | Search company, role and notes (case-insensitive) |
+| GET | `/applications?q=backend` | Search company, role and notes (case-insensitive for ASCII letters) |
 | GET | `/applications?q=backend&status=applied` | Combine search with the status filter |
 | GET | `/applications?sort=deadline` | Sort by `id` (default), `company`, `role`, `status`, `date_applied`, `deadline`, `follow_up_date` or `updated_at` |
 | GET | `/applications?sort=company&order=desc` | Sort descending (`order` is `asc` by default) |
@@ -246,6 +252,8 @@ filtered list can be downloaded as a CSV file for a spreadsheet.
 
 - In a search, `%` and `_` are matched literally, so `q=50%` only finds text
   that contains `50%`.
+- Search ignores case for ASCII letters only (SQLite's default `LIKE`), so
+  `q=globex` finds `Globex`, but `q=ñoño` does not find `Ñoño`.
 - When sorting by a date column, applications without that date are listed
   last in both directions. Ties are broken by id.
 - An unknown `sort` or `order` value returns 422.
