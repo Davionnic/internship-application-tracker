@@ -3,7 +3,7 @@ from enum import Enum
 
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, HttpUrl, StringConstraints
+from pydantic import AfterValidator, BeforeValidator, BaseModel, ConfigDict, Field, HttpUrl, StringConstraints
 
 
 class Status(str, Enum):
@@ -43,6 +43,29 @@ EmailText = Annotated[
 ]
 
 
+def reject_numeric_date(value):
+    """Only accept ISO date strings (or date objects), not Unix timestamps.
+
+    Pydantic also reads a number, or a string of digits, as a Unix timestamp in
+    seconds. So "deadline": 1734566400 or "1734566400" was silently stored as
+    2024-12-19 instead of being rejected as a badly formatted date.
+    """
+    if isinstance(value, (int, float)):  # includes bool
+        raise ValueError("date must be an ISO date string (YYYY-MM-DD), not a number")
+    if isinstance(value, str):
+        try:
+            float(value)
+        except ValueError:
+            return value
+        raise ValueError("date must be an ISO date string (YYYY-MM-DD), not a number")
+    return value
+
+
+# Date fields: ISO date strings such as "2026-12-19" (a time part, which
+# must be midnight) is allowed and dropped). Numeric Unix timestamps are rejected.
+IsoDate = Annotated[date, BeforeValidator(reject_numeric_date)]
+
+
 class SortField(str, Enum):
     id = "id"
     company = "company"
@@ -67,22 +90,22 @@ class ApplicationCreate(BaseModel):
     company: RequiredText
     role: RequiredText
     link: HttpUrl | None = None
-    date_applied: date | None = None
+    date_applied: IsoDate | None = None
     status: Status = Status.applied
     notes: NotesText | None = None
-    deadline: date | None = Field(default=None, description="Application deadline (YYYY-MM-DD)")
-    follow_up_date: date | None = Field(default=None, description="When to follow up (YYYY-MM-DD)")
+    deadline: IsoDate | None = Field(default=None, description="Application deadline (YYYY-MM-DD)")
+    follow_up_date: IsoDate | None = Field(default=None, description="When to follow up (YYYY-MM-DD)")
 
 
 class ApplicationUpdate(BaseModel):
     company: RequiredText | None = None
     role: RequiredText | None = None
     link: HttpUrl | None = None
-    date_applied: date | None = None
+    date_applied: IsoDate | None = None
     status: Status | None = None
     notes: NotesText | None = None
-    deadline: date | None = None
-    follow_up_date: date | None = None
+    deadline: IsoDate | None = None
+    follow_up_date: IsoDate | None = None
 
 
 class ApplicationOut(BaseModel):

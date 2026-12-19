@@ -225,6 +225,11 @@ docker-compose.yml  # app on port 8000, tracker.db in the tracker_data volume
   `notes`, contact `name`, `email`, `phone` and `notes`, and in the search
   query `q`. Newlines and tabs in notes are still allowed. Regression tests are
   in `tests/test_nul_validation.py`.
+- Date fields (`date_applied`, `deadline`, `follow_up_date`) used to accept a
+  number or a string of digits as a Unix timestamp, so `"deadline": 1734566400`
+  was silently stored as `2024-12-19`. Numbers are now rejected with 422; ISO
+  date strings such as `"2026-12-19"` and `null` still work. Regression tests
+  are in `tests/test_date_validation.py`.
 
 ## Search, sorting and CSV export
 
