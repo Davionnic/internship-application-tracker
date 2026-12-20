@@ -85,6 +85,9 @@ def migrate(conn: sqlite3.Connection) -> None:
 
 
 def init_db() -> None:
+    db_path = get_db_path()
+    if db_path != ":memory:":
+        Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     with get_connection() as conn:
         conn.execute(CREATE_TABLE_SQL)
         migrate(conn)

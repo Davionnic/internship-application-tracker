@@ -57,3 +57,18 @@ def test_requests_do_not_leave_connections_open(client, add_application):
     finally:
         gc.enable()
     assert after <= before
+
+
+def test_init_db_creates_missing_parent_directory(tmp_path, monkeypatch):
+    from app.database import init_db
+
+    db_file = tmp_path / "nested" / "dir" / "tracker.db"
+    monkeypatch.setenv("TRACKER_DB_PATH", str(db_file))
+    init_db()
+    assert db_file.exists()
+    with get_connection() as conn:
+        tables = {
+            row["name"]
+            for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        }
+    assert {"applications", "contacts"}.issubset(tables)
