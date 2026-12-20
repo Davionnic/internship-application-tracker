@@ -127,6 +127,8 @@ def query_applications(
     search: str | None,
     sort: SortField,
     order: SortOrder,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[sqlite3.Row]:
     clauses: list[str] = []
     params: list = []
@@ -153,6 +155,12 @@ def query_applications(
         # Rows without a value for the sort column go last in both directions,
         # and ties are broken by id so the order is stable.
         query += f" ORDER BY {column} IS NULL, {column} {direction}, id"
+    if limit is not None:
+        query += " LIMIT ? OFFSET ?"
+        params.extend([limit, offset])
+    elif offset > 0:
+        query += " LIMIT -1 OFFSET ?"
+        params.append(offset)
     return conn.execute(query, params).fetchall()
 
 
@@ -199,10 +207,14 @@ def list_applications(
     q: SearchQuery = None,
     sort: SortField = Query(default=SortField.id, description="Column to sort by"),
     order: SortOrder = Query(default=SortOrder.asc, description="Sort direction"),
+    limit: int | None = Query(
+        default=None, ge=1, le=500, description="Maximum number of applications to return"
+    ),
+    offset: int = Query(default=0, ge=0, description="Number of applications to skip"),
 ):
     search = q.strip() if q else None
     with get_connection() as conn:
-        rows = query_applications(conn, status_filter, search, sort, order)
+        rows = query_applications(conn, status_filter, search, sort, order, limit=limit, offset=offset)
         return [row_to_dict(r) for r in rows]
 
 
