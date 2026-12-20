@@ -208,12 +208,14 @@ def list_applications(
 # Spreadsheet apps treat a cell that starts with one of these characters as a
 # formula. Company names, roles and notes come from user input (or pasted job
 # posts), so a value such as =HYPERLINK(...) could run when the export is opened.
-FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
 
 
 def csv_safe(value):
     """Prefix formula-like text with an apostrophe so spreadsheets show it as text."""
-    if isinstance(value, str) and value.startswith(FORMULA_PREFIXES):
+    if isinstance(value, str) and (
+        value.startswith(FORMULA_PREFIXES) or value.lstrip(" \t\r\n").startswith(("=", "+", "-", "@"))
+    ):
         return "'" + value
     return value
 

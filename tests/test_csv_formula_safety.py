@@ -33,9 +33,13 @@ def test_formula_like_company_starting_after_spaces_is_prefixed(client, add_appl
 def test_notes_starting_with_tab_or_carriage_return_are_prefixed(client, add_application):
     add_application(company="Tab", notes="\t=1+1")
     add_application(company="CR", notes="\r=1+1")
+    add_application(company="LF", notes="\n=1+1")
+    add_application(company="SpacedFormula", notes="  =HYPERLINK(\"http://example.com\")")
     rows = {row["company"]: row["notes"] for row in export_rows(client)}
     assert rows["Tab"] == "'\t=1+1"
     assert rows["CR"] == "'\r=1+1"
+    assert rows["LF"] == "'\n=1+1"
+    assert rows["SpacedFormula"] == "'  =HYPERLINK(\"http://example.com\")"
 
 
 def test_ordinary_text_and_dates_are_unchanged(client, add_application):
