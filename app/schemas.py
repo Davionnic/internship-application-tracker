@@ -146,6 +146,19 @@ class DueOut(BaseModel):
     due_soon: list[DueItem]
 
 
+class StatsOut(BaseModel):
+    total: int
+    by_status: dict[Status, int]
+    open: int
+    closed: int
+    response_rate: float | None
+    offer_rate: float | None
+    first_date_applied: date | None
+    last_date_applied: date | None
+    overdue_reminders: int
+    reminders_due_next_7_days: int
+
+
 class ContactCreate(BaseModel):
     name: RequiredText
     email: EmailText | None = None

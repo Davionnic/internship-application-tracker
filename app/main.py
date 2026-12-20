@@ -25,6 +25,7 @@ from .schemas import (
     DueOut,
     SortField,
     SortOrder,
+    StatsOut,
     Status,
 )
 
@@ -281,14 +282,11 @@ def export_applications_csv(
     )
 
 
-# Declared before /applications/{application_id} so "due" is not parsed as an id.
-@app.get("/applications/due", response_model=DueOut, tags=["applications"])
-def list_due(
-    days: int = Query(default=7, ge=0, le=365, description="Look-ahead window in days"),
-    kind: DueKind | None = Query(
-        default=None, description="Only return deadlines or follow-ups"
-    ),
-):
+def _compute_due(
+    conn: sqlite3.Connection,
+    days: int,
+    kind: DueKind | None = None,
+) -> dict:
     today = date.today()
     horizon = today + timedelta(days=days)
     closed = tuple(s.value for s in CLOSED_STATUSES)
@@ -296,10 +294,9 @@ def list_due(
 
     overdue: list[dict] = []
     due_soon: list[dict] = []
-    with get_connection() as conn:
-        rows = conn.execute(
-            f"SELECT * FROM applications WHERE status NOT IN ({placeholders})", closed
-        ).fetchall()
+    rows = conn.execute(
+        f"SELECT * FROM applications WHERE status NOT IN ({placeholders})", closed
+    ).fetchall()
 
     for row in rows:
         for item_kind, column in (("deadline", "deadline"), ("follow_up", "follow_up_date")):
@@ -328,6 +325,58 @@ def list_due(
         "overdue": sorted(overdue, key=key),
         "due_soon": sorted(due_soon, key=key),
     }
+
+
+def _rate(part: int, whole: int) -> float | None:
+    return round(part / whole, 3) if whole else None
+
+
+# Declared before /applications/{application_id} so "stats" is not parsed as an id.
+@app.get("/applications/stats", response_model=StatsOut, tags=["applications"])
+def application_stats():
+    """Summarize applications by status, response/offer rates, date range, and upcoming reminders."""
+    with get_connection() as conn:
+        rows = conn.execute("SELECT status, date_applied FROM applications").fetchall()
+        due = _compute_due(conn, days=7)
+
+    by_status = {s: 0 for s in Status}
+    dates: list[date] = []
+    for row in rows:
+        by_status[Status(row["status"])] += 1
+        if row["date_applied"]:
+            dates.append(date.fromisoformat(row["date_applied"]))
+
+    total = len(rows)
+    withdrawn = by_status[Status.withdrawn]
+    answered = total - by_status[Status.applied] - withdrawn
+    offers = by_status[Status.offer]
+    closed = sum(by_status[s] for s in CLOSED_STATUSES)
+    dates.sort()
+
+    return {
+        "total": total,
+        "by_status": by_status,
+        "open": total - closed,
+        "closed": closed,
+        "response_rate": _rate(answered, total - withdrawn),
+        "offer_rate": _rate(offers, total - withdrawn),
+        "first_date_applied": dates[0] if dates else None,
+        "last_date_applied": dates[-1] if dates else None,
+        "overdue_reminders": len(due["overdue"]),
+        "reminders_due_next_7_days": len(due["due_soon"]),
+    }
+
+
+# Declared before /applications/{application_id} so "due" is not parsed as an id.
+@app.get("/applications/due", response_model=DueOut, tags=["applications"])
+def list_due(
+    days: int = Query(default=7, ge=0, le=365, description="Look-ahead window in days"),
+    kind: DueKind | None = Query(
+        default=None, description="Only return deadlines or follow-ups"
+    ),
+):
+    with get_connection() as conn:
+        return _compute_due(conn, days=days, kind=kind)
 
 
 @app.get("/applications/{application_id}", response_model=ApplicationOut, tags=["applications"])
