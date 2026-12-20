@@ -21,6 +21,7 @@ from .schemas import (
     ContactCreate,
     ContactOut,
     ContactUpdate,
+    DueKind,
     DueOut,
     SortField,
     SortOrder,
@@ -270,7 +271,12 @@ def export_applications_csv(
 
 # Declared before /applications/{application_id} so "due" is not parsed as an id.
 @app.get("/applications/due", response_model=DueOut, tags=["applications"])
-def list_due(days: int = Query(default=7, ge=0, le=365, description="Look-ahead window in days")):
+def list_due(
+    days: int = Query(default=7, ge=0, le=365, description="Look-ahead window in days"),
+    kind: DueKind | None = Query(
+        default=None, description="Only return deadlines or follow-ups"
+    ),
+):
     today = date.today()
     horizon = today + timedelta(days=days)
     closed = tuple(s.value for s in CLOSED_STATUSES)
@@ -284,7 +290,9 @@ def list_due(days: int = Query(default=7, ge=0, le=365, description="Look-ahead 
         ).fetchall()
 
     for row in rows:
-        for kind, column in (("deadline", "deadline"), ("follow_up", "follow_up_date")):
+        for item_kind, column in (("deadline", "deadline"), ("follow_up", "follow_up_date")):
+            if kind is not None and item_kind != kind.value:
+                continue
             if not row[column]:
                 continue
             when = date.fromisoformat(row[column])
@@ -295,7 +303,7 @@ def list_due(days: int = Query(default=7, ge=0, le=365, description="Look-ahead 
                 "company": row["company"],
                 "role": row["role"],
                 "status": row["status"],
-                "kind": kind,
+                "kind": item_kind,
                 "date": when,
                 "days_left": (when - today).days,
             }
