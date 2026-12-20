@@ -207,6 +207,9 @@ tests/
   test_date_validation.py        # date fields reject Unix timestamps
   test_database_connections.py   # connections are closed after each request
   test_search_sort_export.py     # search, sorting and CSV export
+  test_due_kind_filter.py        # deadline/follow_up filtering on /applications/due
+  test_pagination.py             # limit/offset pagination on /applications
+  test_stats.py                  # summary metrics on /applications/stats
 docs/
   screenshots/  # dashboard and Swagger UI screenshots
 Dockerfile          # Python 3.12 slim image, runs as a non-root user
@@ -248,6 +251,9 @@ filtered list can be downloaded as a CSV file for a spreadsheet.
 | GET | `/applications?q=backend&status=applied` | Combine search with the status filter |
 | GET | `/applications?sort=deadline` | Sort by `id` (default), `company`, `role`, `status`, `date_applied`, `deadline`, `follow_up_date` or `updated_at` |
 | GET | `/applications?sort=company&order=desc` | Sort descending (`order` is `asc` by default) |
+| GET | `/applications?limit=20&offset=0` | Paginate results (`limit` 1–500, `offset` >= 0) |
+| GET | `/applications/due?days=7&kind=deadline` | Filter due reminders to `deadline` or `follow_up` |
+| GET | `/applications/stats` | Summarize totals per status, response/offer rates, date range and due reminders |
 | GET | `/applications/export.csv` | Download applications as `applications.csv` |
 
 - In a search, `%` and `_` are matched literally, so `q=50%` only finds text
@@ -260,9 +266,10 @@ filtered list can be downloaded as a CSV file for a spreadsheet.
 - The CSV export takes the same `status`, `q`, `sort` and `order` parameters
   as the list. It starts with a UTF-8 byte order mark so Excel shows accented
   names correctly, and values with commas, quotes or line breaks are quoted.
-- Text cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return are
-  prefixed with an apostrophe (`'`) in the CSV, so spreadsheet apps show them as
-  text instead of running them as formulas. Tests for this are in
+- Text cells that start with `=`, `+`, `-`, `@`, a tab, a carriage return, a
+  newline, or leading spaces followed by `=`, `+`, `-` or `@` are prefixed with
+  an apostrophe (`'`) in the CSV, so spreadsheet apps show them as text instead
+  of running them as formulas. Tests for this are in
   `tests/test_csv_formula_safety.py`.
 
 Example:
