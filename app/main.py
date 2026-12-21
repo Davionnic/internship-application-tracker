@@ -211,7 +211,9 @@ def list_applications(
     limit: int | None = Query(
         default=None, ge=1, le=500, description="Maximum number of applications to return"
     ),
-    offset: int = Query(default=0, ge=0, description="Number of applications to skip"),
+    offset: int = Query(
+        default=0, ge=0, le=SQLITE_INT_MAX, description="Number of applications to skip"
+    ),
 ):
     search = q.strip() if q else None
     with get_connection() as conn:
@@ -222,13 +224,13 @@ def list_applications(
 # Spreadsheet apps treat a cell that starts with one of these characters as a
 # formula. Company names, roles and notes come from user input (or pasted job
 # posts), so a value such as =HYPERLINK(...) could run when the export is opened.
-FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n", "\x0b", "\x0c")
 
 
 def csv_safe(value):
     """Prefix formula-like text with an apostrophe so spreadsheets show it as text."""
     if isinstance(value, str) and (
-        value.startswith(FORMULA_PREFIXES) or value.lstrip(" \t\r\n").startswith(("=", "+", "-", "@"))
+        value.startswith(FORMULA_PREFIXES) or value.lstrip().startswith(("=", "+", "-", "@"))
     ):
         return "'" + value
     return value

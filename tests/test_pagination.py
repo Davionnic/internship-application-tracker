@@ -23,6 +23,6 @@ def test_offset_without_limit_skips_leading_rows(client, add_application):
     assert [r["company"] for r in rows] == ["Second", "Third"]
 
 
-@pytest.mark.parametrize("query", ["limit=0", "limit=-1", "limit=501", "offset=-1"])
+@pytest.mark.parametrize("query", ["limit=0", "limit=-1", "limit=501", "offset=-1", f"offset={2**63}"])
 def test_invalid_pagination_returns_422(client, query):
     assert client.get(f"/applications?{query}").status_code == 422
