@@ -38,8 +38,18 @@ RequiredText = Annotated[
 # Free-text fields (notes, phone, email). Newlines and tabs are fine, NUL is not.
 NotesText = Annotated[str, StringConstraints(max_length=2000), NoNul]
 PhoneText = Annotated[str, StringConstraints(max_length=50), NoNul]
+def reject_malformed_email_domain(value: str) -> str:
+    _, _, domain = value.partition("@")
+    if not domain or domain.startswith(".") or domain.endswith(".") or ".." in domain:
+        raise ValueError("email domain must not have empty labels or consecutive dots")
+    return value
+
+
 EmailText = Annotated[
-    str, StringConstraints(max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$"), NoNul
+    str,
+    StringConstraints(max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$"),
+    AfterValidator(reject_malformed_email_domain),
+    NoNul,
 ]
 
 
