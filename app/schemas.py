@@ -96,10 +96,19 @@ class SortOrder(str, Enum):
 CLOSED_STATUSES = frozenset({Status.offer, Status.rejected, Status.withdrawn})
 
 
+def reject_nul_url(value):
+    if isinstance(value, str) and "\x00" in value:
+        raise ValueError("NUL characters (\x00) are not allowed")
+    return value
+
+
+SafeHttpUrl = Annotated[HttpUrl, BeforeValidator(reject_nul_url)]
+
+
 class ApplicationCreate(BaseModel):
     company: RequiredText
     role: RequiredText
-    link: HttpUrl | None = None
+    link: SafeHttpUrl | None = None
     date_applied: IsoDate | None = None
     status: Status = Status.applied
     notes: NotesText | None = None
@@ -110,7 +119,7 @@ class ApplicationCreate(BaseModel):
 class ApplicationUpdate(BaseModel):
     company: RequiredText | None = None
     role: RequiredText | None = None
-    link: HttpUrl | None = None
+    link: SafeHttpUrl | None = None
     date_applied: IsoDate | None = None
     status: Status | None = None
     notes: NotesText | None = None
@@ -173,7 +182,7 @@ class ContactCreate(BaseModel):
     name: RequiredText
     email: EmailText | None = None
     phone: PhoneText | None = None
-    linkedin: HttpUrl | None = None
+    linkedin: SafeHttpUrl | None = None
     notes: NotesText | None = None
 
 
@@ -181,7 +190,7 @@ class ContactUpdate(BaseModel):
     name: RequiredText | None = None
     email: EmailText | None = None
     phone: PhoneText | None = None
-    linkedin: HttpUrl | None = None
+    linkedin: SafeHttpUrl | None = None
     notes: NotesText | None = None
 
 

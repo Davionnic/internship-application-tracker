@@ -54,3 +54,22 @@ def test_notes_after_nul_would_have_been_unsearchable(client, add_application):
     """Without a NUL, text anywhere in the notes is found by search."""
     add_application(notes="before after")
     assert len(client.get("/applications", params={"q": "after"}).json()) == 1
+
+
+def test_application_link_and_contact_linkedin_reject_nul(client, add_application):
+    bad_url = "https://example.com/job\x00x"
+    assert client.post(
+        "/applications", json={"company": "Acme", "role": "Intern", "link": bad_url}
+    ).status_code == 422
+    app_row = add_application(link="https://example.com/ok")
+    assert client.patch(f"/applications/{app_row['id']}", json={"link": bad_url}).status_code == 422
+    assert client.get(f"/applications/{app_row['id']}").json()["link"] == "https://example.com/ok"
+
+    assert client.post(
+        f"/applications/{app_row['id']}/contacts", json={"name": "Jane", "linkedin": bad_url}
+    ).status_code == 422
+    contact = client.post(
+        f"/applications/{app_row['id']}/contacts", json={"name": "Jane", "linkedin": "https://linkedin.com/in/jane"}
+    ).json()
+    assert client.patch(f"/contacts/{contact['id']}", json={"linkedin": bad_url}).status_code == 422
+    assert client.get(f"/contacts/{contact['id']}").json()["linkedin"] == "https://linkedin.com/in/jane"
