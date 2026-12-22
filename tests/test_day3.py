@@ -98,6 +98,14 @@ def test_contact_update_rejects_invalid_fields(client, add_application):
     contact = client.post(f"/applications/{app_row['id']}/contacts", json={"name": "Jane"}).json()
     url = f"/contacts/{contact['id']}"
     assert client.patch(url, json={"email": "jane at example"}).status_code == 422
+    for bad_email in (
+        "jane@-example.com",
+        "jane@example-.com",
+        ".jane@example.com",
+        "jane.@example.com",
+        "jane..doe@example.com",
+    ):
+        assert client.patch(url, json={"email": bad_email}).status_code == 422, bad_email
     assert client.patch(url, json={"linkedin": "linkedin"}).status_code == 422
     assert client.patch(url, json={"name": ""}).status_code == 422
     assert client.get(url).json()["name"] == "Jane"
