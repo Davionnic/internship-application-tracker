@@ -145,9 +145,10 @@
           getJSON("/applications"),
           getJSON(`/applications/due?days=${DAYS}`),
         ]);
-        const contacts = await Promise.all(
+        const contactResults = await Promise.allSettled(
           applications.map((a) => getJSON(`/applications/${a.id}/contacts`))
         );
+        const contacts = contactResults.map((res) => (res.status === "fulfilled" ? res.value : []));
 
         const cards = document.getElementById("status-cards");
         cards.replaceChildren();
@@ -177,11 +178,24 @@
           const row = el("tr");
           const company = el("td");
           if (a.link) {
-            const link = el("a", a.company);
-            link.href = a.link;
-            link.rel = "noopener noreferrer";
-            link.target = "_blank";
-            company.appendChild(link);
+            let safeHref = null;
+            try {
+              const parsed = new URL(a.link);
+              if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+                safeHref = parsed.href;
+              }
+            } catch (_) {
+              safeHref = null;
+            }
+            if (safeHref) {
+              const link = el("a", a.company);
+              link.href = safeHref;
+              link.rel = "noopener noreferrer";
+              link.target = "_blank";
+              company.appendChild(link);
+            } else {
+              company.textContent = a.company;
+            }
           } else {
             company.textContent = a.company;
           }
