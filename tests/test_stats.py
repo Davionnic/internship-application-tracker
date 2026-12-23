@@ -76,3 +76,28 @@ def test_stats_counts_rates_dates_and_reminders(client, add_application):
         "rejected": 1,
         "withdrawn": 1,
     }
+
+
+def test_stats_and_due_return_controlled_500_for_corrupt_legacy_rows(client):
+    from app.database import get_connection
+
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO applications (company, role, status, date_applied, deadline) "
+            "VALUES ('Legacy', 'Intern', 'unknown_status', 'not-a-date', 'bad-deadline')"
+        )
+    due_resp = client.get("/applications/due")
+    assert due_resp.status_code == 500
+    assert "Invalid stored deadline value" in due_resp.json()["detail"]
+
+    with get_connection() as conn:
+        conn.execute("UPDATE applications SET deadline = NULL WHERE company = 'Legacy'")
+    stats_resp = client.get("/applications/stats")
+    assert stats_resp.status_code == 500
+    assert "Invalid stored status value" in stats_resp.json()["detail"]
+
+    with get_connection() as conn:
+        conn.execute("UPDATE applications SET status = 'applied' WHERE company = 'Legacy'")
+    stats_date_resp = client.get("/applications/stats")
+    assert stats_date_resp.status_code == 500
+    assert "Invalid stored date_applied value" in stats_date_resp.json()["detail"]

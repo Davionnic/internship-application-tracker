@@ -306,7 +306,13 @@ def _compute_due(
                 continue
             if not row[column]:
                 continue
-            when = date.fromisoformat(row[column])
+            try:
+                when = date.fromisoformat(row[column])
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Invalid stored {column} value for application {row['id']}",
+                ) from exc
             if when > horizon:
                 continue
             item = {
@@ -338,15 +344,28 @@ def _rate(part: int, whole: int) -> float | None:
 def application_stats():
     """Summarize applications by status, response/offer rates, date range, and upcoming reminders."""
     with get_connection() as conn:
-        rows = conn.execute("SELECT status, date_applied FROM applications").fetchall()
+        rows = conn.execute("SELECT id, status, date_applied FROM applications").fetchall()
         due = _compute_due(conn, days=7)
 
     by_status = {s: 0 for s in Status}
     dates: list[date] = []
     for row in rows:
-        by_status[Status(row["status"])] += 1
+        try:
+            status_val = Status(row["status"])
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Invalid stored status value for application {row['id']}",
+            ) from exc
+        by_status[status_val] += 1
         if row["date_applied"]:
-            dates.append(date.fromisoformat(row["date_applied"]))
+            try:
+                dates.append(date.fromisoformat(row["date_applied"]))
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Invalid stored date_applied value for application {row['id']}",
+                ) from exc
 
     total = len(rows)
     withdrawn = by_status[Status.withdrawn]
