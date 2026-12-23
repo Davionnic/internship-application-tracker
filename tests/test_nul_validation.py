@@ -73,3 +73,23 @@ def test_application_link_and_contact_linkedin_reject_nul(client, add_applicatio
     ).json()
     assert client.patch(f"/contacts/{contact['id']}", json={"linkedin": bad_url}).status_code == 422
     assert client.get(f"/contacts/{contact['id']}").json()["linkedin"] == "https://linkedin.com/in/jane"
+
+
+@pytest.mark.parametrize(
+    "bad_url",
+    [
+        "https://example.com/a\nb",
+        "https://example.com/a\rb",
+        "https://example.com/a\tb",
+        "https://example.com/a b",
+    ],
+)
+def test_urls_reject_whitespace_and_control_characters(client, add_application, bad_url):
+    assert client.post(
+        "/applications", json={"company": "Acme", "role": "Intern", "link": bad_url}
+    ).status_code == 422
+    app_row = add_application(link="https://example.com/ok")
+    assert client.patch(f"/applications/{app_row['id']}", json={"link": bad_url}).status_code == 422
+    assert client.post(
+        f"/applications/{app_row['id']}/contacts", json={"name": "Jane", "linkedin": bad_url}
+    ).status_code == 422

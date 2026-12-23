@@ -101,8 +101,11 @@ CLOSED_STATUSES = frozenset({Status.offer, Status.rejected, Status.withdrawn})
 
 
 def reject_nul_url(value):
-    if isinstance(value, str) and "\x00" in value:
-        raise ValueError("NUL characters (\x00) are not allowed")
+    if isinstance(value, str):
+        if "\x00" in value:
+            raise ValueError("NUL characters (\x00) are not allowed")
+        if any(c.isspace() or ord(c) < 0x20 or ord(c) == 0x7F for c in value):
+            raise ValueError("URLs must not contain whitespace or control characters")
     return value
 
 
