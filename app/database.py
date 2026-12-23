@@ -45,7 +45,7 @@ ADDED_APPLICATION_COLUMNS = {
 
 
 def get_db_path() -> str:
-    return os.environ.get("TRACKER_DB_PATH", str(DEFAULT_DB_PATH))
+    return os.environ.get("TRACKER_DB_PATH", "").strip() or str(DEFAULT_DB_PATH)
 
 
 @contextmanager

@@ -72,3 +72,11 @@ def test_init_db_creates_missing_parent_directory(tmp_path, monkeypatch):
             for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
     assert {"applications", "contacts"}.issubset(tables)
+
+
+@pytest.mark.parametrize("blank_path", ["", "   "])
+def test_get_db_path_falls_back_to_default_for_blank_env(monkeypatch, blank_path):
+    from app.database import DEFAULT_DB_PATH, get_db_path
+
+    monkeypatch.setenv("TRACKER_DB_PATH", blank_path)
+    assert get_db_path() == str(DEFAULT_DB_PATH)
