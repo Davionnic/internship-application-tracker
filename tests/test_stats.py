@@ -101,3 +101,18 @@ def test_stats_and_due_return_controlled_500_for_corrupt_legacy_rows(client):
     stats_date_resp = client.get("/applications/stats")
     assert stats_date_resp.status_code == 500
     assert "Invalid stored date_applied value" in stats_date_resp.json()["detail"]
+
+
+def test_due_returns_controlled_500_for_invalid_status_with_valid_deadline(client):
+    from app.database import get_connection
+
+    today = date.today().isoformat()
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO applications (company, role, status, deadline) "
+            "VALUES ('LegacyStatus', 'Intern', 'not_a_status', ?)",
+            (today,),
+        )
+    resp = client.get("/applications/due")
+    assert resp.status_code == 500
+    assert "Invalid stored status value" in resp.json()["detail"]

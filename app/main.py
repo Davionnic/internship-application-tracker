@@ -315,11 +315,18 @@ def _compute_due(
                 ) from exc
             if when > horizon:
                 continue
+            try:
+                row_status = Status(row["status"])
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Invalid stored status value for application {row['id']}",
+                ) from exc
             item = {
                 "application_id": row["id"],
                 "company": row["company"],
                 "role": row["role"],
-                "status": row["status"],
+                "status": row_status,
                 "kind": item_kind,
                 "date": when,
                 "days_left": (when - today).days,
