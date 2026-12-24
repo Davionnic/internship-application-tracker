@@ -77,3 +77,11 @@ def test_contact_name_is_trimmed_and_blank_rejected(client, add_application):
     r = client.patch(contact_url, json={"name": " Jane R. "})
     assert r.status_code == 200
     assert r.json()["name"] == "Jane R."
+
+
+@pytest.mark.parametrize("bad_email", ["a\x07@example.com", "a@exa\x1fmple.com", "a@example.com\x7f"])
+def test_contact_email_rejects_control_characters(client, add_application, bad_email):
+    app_id = add_application()["id"]
+    url = f"/applications/{app_id}/contacts"
+    r = client.post(url, json={"name": "Jane", "email": bad_email})
+    assert r.status_code == 422, r.text

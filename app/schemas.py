@@ -39,6 +39,8 @@ RequiredText = Annotated[
 NotesText = Annotated[str, StringConstraints(max_length=2000), NoNul]
 PhoneText = Annotated[str, StringConstraints(max_length=50), NoNul]
 def reject_malformed_email(value: str) -> str:
+    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in value):
+        raise ValueError("email must not contain control characters")
     local, _, domain = value.partition("@")
     if not local or local.startswith(".") or local.endswith(".") or ".." in local:
         raise ValueError("email local part must not have leading, trailing, or consecutive dots")
