@@ -148,7 +148,16 @@
         const contactResults = await Promise.allSettled(
           applications.map((a) => getJSON(`/applications/${a.id}/contacts`))
         );
+        const failedContacts = contactResults.filter((res) => res.status === "rejected").length;
         const contacts = contactResults.map((res) => (res.status === "fulfilled" ? res.value : []));
+        const errorBox = document.getElementById("error");
+        if (failedContacts > 0) {
+          errorBox.hidden = false;
+          errorBox.textContent = `Could not load contacts for ${failedContacts} application(s). Showing "—" for unavailable contact lists.`;
+        } else {
+          errorBox.hidden = true;
+          errorBox.textContent = "";
+        }
 
         const cards = document.getElementById("status-cards");
         cards.replaceChildren();

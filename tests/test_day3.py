@@ -298,6 +298,7 @@ def test_dashboard_html_has_all_sections(client):
         "/applications/due?days=",
         "/contacts",
         "Promise.allSettled",
+        "failedContacts",
         'parsed.protocol === "http:"',
     ):
         assert marker in html, marker
