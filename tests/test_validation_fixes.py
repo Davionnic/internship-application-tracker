@@ -85,3 +85,13 @@ def test_contact_email_rejects_control_characters(client, add_application, bad_e
     url = f"/applications/{app_id}/contacts"
     r = client.post(url, json={"name": "Jane", "email": bad_email})
     assert r.status_code == 422, r.text
+
+
+@pytest.mark.parametrize("bad_text", ["Acme\x07", "Acme\r\nEvil", "Acme\x7f"])
+def test_required_text_and_phone_reject_control_characters(client, add_application, bad_text):
+    assert client.post("/applications", json={"company": bad_text, "role": "Intern"}).status_code == 422
+    assert client.post("/applications", json={"company": "Acme", "role": bad_text}).status_code == 422
+    app_id = add_application()["id"]
+    url = f"/applications/{app_id}/contacts"
+    assert client.post(url, json={"name": bad_text}).status_code == 422
+    assert client.post(url, json={"name": "Jane", "phone": bad_text}).status_code == 422
