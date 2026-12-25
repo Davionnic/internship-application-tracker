@@ -113,8 +113,16 @@ def reject_nul_url(value):
     if isinstance(value, str):
         if "\x00" in value:
             raise ValueError("NUL characters (\x00) are not allowed")
-        if any(c.isspace() or ord(c) < 0x20 or ord(c) == 0x7F for c in value):
+        if any(c.isspace() or ord(c) < 0x20 or 0x7F <= ord(c) <= 0x9F for c in value):
             raise ValueError("URLs must not contain whitespace or control characters")
+        from urllib.parse import urlparse
+
+        try:
+            port = urlparse(value).port
+        except ValueError as exc:
+            raise ValueError("URL has an invalid port") from exc
+        if port is not None and not (1 <= port <= 65535):
+            raise ValueError("URL port must be between 1 and 65535")
     return value
 
 

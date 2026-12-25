@@ -93,3 +93,21 @@ def test_urls_reject_whitespace_and_control_characters(client, add_application, 
     assert client.post(
         f"/applications/{app_row['id']}/contacts", json={"name": "Jane", "linkedin": bad_url}
     ).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "bad_url",
+    [
+        "https://127.0.0.1:0/",
+        "https://example.com:0/job",
+        "https://example.com/\x80path",
+    ],
+)
+def test_urls_reject_port_zero_and_c1_control_characters(client, add_application, bad_url):
+    assert client.post(
+        "/applications", json={"company": "Acme", "role": "Intern", "link": bad_url}
+    ).status_code == 422
+    app_row = add_application()
+    assert client.post(
+        f"/applications/{app_row['id']}/contacts", json={"name": "Jane", "linkedin": bad_url}
+    ).status_code == 422
