@@ -37,3 +37,14 @@ def test_iso_dates_midnight_datetimes_and_null_are_still_accepted(client, add_ap
     r = client.patch(f"/applications/{created['id']}", json={field: None})
     assert r.status_code == 200
     assert r.json()[field] is None
+
+
+@pytest.mark.parametrize("raw_bytes", [b"1734566400", bytearray(b"1734566400"), b"0"])
+def test_iso_date_rejects_bytes_unix_timestamps(raw_bytes):
+    from pydantic import TypeAdapter, ValidationError
+
+    from app.schemas import IsoDate
+
+    adapter = TypeAdapter(IsoDate)
+    with pytest.raises(ValidationError):
+        adapter.validate_python(raw_bytes)

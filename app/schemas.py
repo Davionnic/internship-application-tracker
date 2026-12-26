@@ -77,12 +77,18 @@ EmailText = Annotated[
 def reject_numeric_date(value):
     """Only accept ISO date strings (or date objects), not Unix timestamps.
 
-    Pydantic also reads a number, or a string of digits, as a Unix timestamp in
-    seconds. So "deadline": 1734566400 or "1734566400" was silently stored as
+    Pydantic also reads a number, or a string/bytes of digits, as a Unix timestamp
+    in seconds. So "deadline": 1734566400 or b"1734566400" was silently stored as
     2024-12-19 instead of being rejected as a badly formatted date.
     """
     if isinstance(value, (int, float)):  # includes bool
         raise ValueError("date must be an ISO date string (YYYY-MM-DD), not a number")
+    if isinstance(value, (bytes, bytearray)):
+        try:
+            decoded = value.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError("date must be an ISO date string (YYYY-MM-DD)") from exc
+        value = decoded
     if isinstance(value, str):
         try:
             float(value)
