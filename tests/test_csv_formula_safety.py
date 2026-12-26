@@ -60,3 +60,9 @@ def test_ordinary_text_and_dates_are_unchanged(client, add_application):
 def test_formula_character_inside_text_is_not_changed(client, add_application):
     add_application(notes="score = 5, a-b")
     assert export_rows(client)[0]["notes"] == "score = 5, a-b"
+
+
+@pytest.mark.parametrize("notes", ["\x01=1+1", "\ufeff=CMD()", "\u200b+SUM(A1:A2)"])
+def test_formula_after_invisible_or_control_prefix_is_prefixed(client, add_application, notes):
+    add_application(notes=notes)
+    assert export_rows(client)[0]["notes"] == "'" + notes

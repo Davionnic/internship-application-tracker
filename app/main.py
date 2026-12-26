@@ -1,6 +1,7 @@
 """Internship application tracker API (Day 2)."""
 import csv
 import io
+import unicodedata
 import sqlite3
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
@@ -227,10 +228,22 @@ def list_applications(
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n", "\x0b", "\x0c")
 
 
+def _strip_leading_invisible(value: str) -> str:
+    idx = 0
+    while idx < len(value):
+        ch = value[idx]
+        if ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F or unicodedata.category(ch) in {"Cc", "Cf"}:
+            idx += 1
+        else:
+            break
+    return value[idx:]
+
+
 def csv_safe(value):
     """Prefix formula-like text with an apostrophe so spreadsheets show it as text."""
     if isinstance(value, str) and (
-        value.startswith(FORMULA_PREFIXES) or value.lstrip().startswith(("=", "+", "-", "@"))
+        value.startswith(FORMULA_PREFIXES)
+        or _strip_leading_invisible(value).startswith(("=", "+", "-", "@"))
     ):
         return "'" + value
     return value
