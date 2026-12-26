@@ -87,6 +87,24 @@ def test_contact_email_rejects_control_characters(client, add_application, bad_e
     assert r.status_code == 422, r.text
 
 
+@pytest.mark.parametrize(
+    "bad_email",
+    [
+        "a@b.com;evil",
+        "a@b.com/path",
+        "a@bad_domain.com",
+        "a@b.123",
+        "a@" + "x" * 64 + ".com",
+        "a@b.com\x80",
+    ],
+)
+def test_contact_email_rejects_invalid_domains_and_c1_controls(client, add_application, bad_email):
+    app_id = add_application()["id"]
+    url = f"/applications/{app_id}/contacts"
+    r = client.post(url, json={"name": "Jane", "email": bad_email})
+    assert r.status_code == 422, r.text
+
+
 @pytest.mark.parametrize("bad_text", ["Acme\x07", "Acme\r\nEvil", "Acme\x7f"])
 def test_required_text_and_phone_reject_control_characters(client, add_application, bad_text):
     assert client.post("/applications", json={"company": bad_text, "role": "Intern"}).status_code == 422

@@ -46,15 +46,23 @@ RequiredText = Annotated[
 NotesText = Annotated[str, StringConstraints(max_length=2000), NoNul]
 PhoneText = Annotated[str, StringConstraints(max_length=50), NoNul, NoControl]
 def reject_malformed_email(value: str) -> str:
-    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in value):
+    import re
+
+    if any(ord(c) < 0x20 or 0x7F <= ord(c) <= 0x9F for c in value):
         raise ValueError("email must not contain control characters")
+    if value.count("@") != 1:
+        raise ValueError("email must contain exactly one @")
     local, _, domain = value.partition("@")
-    if not local or local.startswith(".") or local.endswith(".") or ".." in local:
-        raise ValueError("email local part must not have leading, trailing, or consecutive dots")
-    if not domain or domain.startswith(".") or domain.endswith(".") or ".." in domain:
-        raise ValueError("email domain must not have empty labels or consecutive dots")
-    if any(label.startswith("-") or label.endswith("-") for label in domain.split(".")):
-        raise ValueError("email domain labels must not start or end with a hyphen")
+    if not local or len(local) > 64 or local.startswith(".") or local.endswith(".") or ".." in local:
+        raise ValueError("email local part is invalid")
+    if not domain or len(domain) > 253 or domain.startswith(".") or domain.endswith(".") or ".." in domain:
+        raise ValueError("email domain is invalid")
+    labels = domain.split(".")
+    label_re = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
+    if len(labels) < 2 or not all(label_re.match(label) for label in labels):
+        raise ValueError("email domain labels are invalid")
+    if not labels[-1].isalpha() or len(labels[-1]) < 2:
+        raise ValueError("email top-level domain must be alphabetic and at least 2 characters")
     return value
 
 
