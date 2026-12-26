@@ -113,3 +113,14 @@ def test_required_text_and_phone_reject_control_characters(client, add_applicati
     url = f"/applications/{app_id}/contacts"
     assert client.post(url, json={"name": bad_text}).status_code == 422
     assert client.post(url, json={"name": "Jane", "phone": bad_text}).status_code == 422
+
+
+def test_required_text_and_phone_reject_c1_controls_and_blank_phone(client, add_application):
+    assert client.post("/applications", json={"company": "Acme\x80", "role": "Intern"}).status_code == 422
+    app_id = add_application()["id"]
+    url = f"/applications/{app_id}/contacts"
+    assert client.post(url, json={"name": "Jane", "phone": "   "}).status_code == 422
+    assert client.post(url, json={"name": "Jane", "phone": "123\x80"}).status_code == 422
+    ok = client.post(url, json={"name": "Jane", "phone": "  555-0100  "})
+    assert ok.status_code == 201, ok.text
+    assert ok.json()["phone"] == "555-0100"

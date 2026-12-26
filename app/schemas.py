@@ -28,7 +28,7 @@ def reject_nul(value: str) -> str:
 
 
 def reject_control_chars(value: str) -> str:
-    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in value):
+    if any(ord(c) < 0x20 or 0x7F <= ord(c) <= 0x9F for c in value):
         raise ValueError("control characters are not allowed")
     return value
 
@@ -37,14 +37,16 @@ NoNul = AfterValidator(reject_nul)
 NoControl = AfterValidator(reject_control_chars)
 
 # Required text fields: surrounding whitespace is removed, and a value that is
-# only whitespace or contains ASCII control characters is rejected.
+# only whitespace or contains control characters is rejected.
 RequiredText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200), NoNul, NoControl
 ]
 
-# Free-text fields (notes, phone, email). Notes allow newlines/tabs; phone rejects control chars.
+# Free-text fields (notes, phone, email). Notes allow newlines/tabs; phone trims & rejects blanks/control chars.
 NotesText = Annotated[str, StringConstraints(max_length=2000), NoNul]
-PhoneText = Annotated[str, StringConstraints(max_length=50), NoNul, NoControl]
+PhoneText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50), NoNul, NoControl
+]
 def reject_malformed_email(value: str) -> str:
     import re
 
