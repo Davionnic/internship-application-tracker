@@ -86,7 +86,10 @@ def migrate(conn: sqlite3.Connection) -> None:
 
 def init_db() -> None:
     db_path = get_db_path()
-    if db_path == ":memory:":
+    lowered = db_path.lower()
+    if lowered == ":memory:" or (
+        lowered.startswith("file:") and (":memory:" in lowered or "mode=memory" in lowered)
+    ):
         raise ValueError(
             "In-memory ':memory:' SQLite databases are not supported because each request opens a new connection. "
             "Set TRACKER_DB_PATH to a file path instead."

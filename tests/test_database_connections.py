@@ -82,9 +82,13 @@ def test_get_db_path_falls_back_to_default_for_blank_env(monkeypatch, blank_path
     assert get_db_path() == str(DEFAULT_DB_PATH)
 
 
-def test_init_db_rejects_memory_sqlite_path(monkeypatch):
+@pytest.mark.parametrize(
+    "memory_path",
+    [":memory:", ":MEMORY:", "file::memory:?cache=shared", "file:mem?mode=memory"],
+)
+def test_init_db_rejects_memory_sqlite_path(monkeypatch, memory_path):
     from app.database import init_db
 
-    monkeypatch.setenv("TRACKER_DB_PATH", ":memory:")
+    monkeypatch.setenv("TRACKER_DB_PATH", memory_path)
     with pytest.raises(ValueError, match="not supported"):
         init_db()
