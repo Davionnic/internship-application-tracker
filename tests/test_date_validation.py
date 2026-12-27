@@ -59,7 +59,7 @@ def test_iso_date_rejects_bytes_unix_timestamps(raw_bytes):
         adapter.validate_python(raw_bytes)
 
 
-@pytest.mark.parametrize("raw_decimal", [Decimal("1734566400"), Decimal("0"), Decimal("1.7345664e9")])
+@pytest.mark.parametrize("raw_decimal", [Decimal(1734566400), Decimal(0), Decimal("1.7345664e9")])
 def test_iso_date_rejects_decimal_unix_timestamps(raw_decimal):
     from pydantic import TypeAdapter, ValidationError
 
