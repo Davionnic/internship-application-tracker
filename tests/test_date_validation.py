@@ -4,10 +4,19 @@ Pydantic reads a number, or a string of digits, as a Unix timestamp in seconds,
 so {"deadline": 1734566400} used to be stored as 2024-12-19. Date fields now
 only accept ISO date strings such as "2026-12-19" (or null).
 """
+from decimal import Decimal
+
 import pytest
 
 DATE_FIELDS = ["date_applied", "deadline", "follow_up_date"]
-TIMESTAMPS = [1734566400, "1734566400", "+1734566400", "1.7345664e9", 0, 1734566400.0]
+TIMESTAMPS = [
+    1734566400,
+    "1734566400",
+    "+1734566400",
+    "1.7345664e9",
+    0,
+    1734566400.0,
+]
 
 
 @pytest.mark.parametrize("field", DATE_FIELDS)
@@ -48,3 +57,14 @@ def test_iso_date_rejects_bytes_unix_timestamps(raw_bytes):
     adapter = TypeAdapter(IsoDate)
     with pytest.raises(ValidationError):
         adapter.validate_python(raw_bytes)
+
+
+@pytest.mark.parametrize("raw_decimal", [Decimal("1734566400"), Decimal("0"), Decimal("1.7345664e9")])
+def test_iso_date_rejects_decimal_unix_timestamps(raw_decimal):
+    from pydantic import TypeAdapter, ValidationError
+
+    from app.schemas import IsoDate
+
+    adapter = TypeAdapter(IsoDate)
+    with pytest.raises(ValidationError):
+        adapter.validate_python(raw_decimal)

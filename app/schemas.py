@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 from enum import Enum
 
 from typing import Annotated
@@ -83,7 +84,7 @@ def reject_numeric_date(value):
     in seconds. So "deadline": 1734566400 or b"1734566400" was silently stored as
     2024-12-19 instead of being rejected as a badly formatted date.
     """
-    if isinstance(value, (int, float)):  # includes bool
+    if isinstance(value, (int, float, Decimal)):  # includes bool
         raise ValueError("date must be an ISO date string (YYYY-MM-DD), not a number")
     if isinstance(value, (bytes, bytearray)):
         try:
