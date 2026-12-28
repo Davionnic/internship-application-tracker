@@ -96,6 +96,10 @@ def test_contact_email_rejects_control_characters(client, add_application, bad_e
         "a@b.123",
         "a@" + "x" * 64 + ".com",
         "a@b.com\x80",
+        "a<b@example.com",
+        "a;b@example.com",
+        "a,b@example.com",
+        "a" * 64 + "@" + ".".join(["b" * 63] * 3) + ".com",
     ],
 )
 def test_contact_email_rejects_invalid_domains_and_c1_controls(client, add_application, bad_email):

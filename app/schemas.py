@@ -58,6 +58,8 @@ def reject_malformed_email(value: str) -> str:
     local, _, domain = value.partition("@")
     if not local or len(local) > 64 or local.startswith(".") or local.endswith(".") or ".." in local:
         raise ValueError("email local part is invalid")
+    if not re.match(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$", local):
+        raise ValueError("email local part contains invalid characters")
     if not domain or len(domain) > 253 or domain.startswith(".") or domain.endswith(".") or ".." in domain:
         raise ValueError("email domain is invalid")
     labels = domain.split(".")
@@ -71,7 +73,7 @@ def reject_malformed_email(value: str) -> str:
 
 EmailText = Annotated[
     str,
-    StringConstraints(max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$"),
+    StringConstraints(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$"),
     AfterValidator(reject_malformed_email),
     NoNul,
 ]
