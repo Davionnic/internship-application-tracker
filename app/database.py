@@ -87,7 +87,7 @@ def migrate(conn: sqlite3.Connection) -> None:
 def init_db() -> None:
     db_path = get_db_path()
     lowered = db_path.lower()
-    if lowered.startswith(":memory:") or lowered.startswith("file:"):
+    if lowered.startswith((":memory:", "file:")):
         raise ValueError(
             "In-memory ':memory:' and SQLite 'file:' URI database paths are not supported because "
             "each request opens a new connection without uri=True. Set TRACKER_DB_PATH to a file path instead."

@@ -132,3 +132,31 @@ def test_list_get_and_due_future_return_controlled_500_on_corrupt_rows(client):
         resp = client.get(path)
         assert resp.status_code == 500
         assert "Invalid stored status value" in resp.json()["detail"]
+
+
+def test_patch_returns_controlled_500_on_corrupt_stored_row(client):
+    from app.database import get_connection
+
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO applications (company, role, status, deadline) "
+            "VALUES ('CorruptPatch', 'Intern', 'legacy_bad', '2026-12-31')"
+        )
+        conn.execute(
+            "INSERT INTO applications (company, role, status, deadline) "
+            "VALUES ('CorruptPatchDate', 'Intern', 'applied', 'not-a-date')"
+        )
+        bad_status_id = conn.execute(
+            "SELECT id FROM applications WHERE company = 'CorruptPatch'"
+        ).fetchone()["id"]
+        bad_date_id = conn.execute(
+            "SELECT id FROM applications WHERE company = 'CorruptPatchDate'"
+        ).fetchone()["id"]
+
+    resp = client.patch(f"/applications/{bad_status_id}", json={"notes": "called recruiter"})
+    assert resp.status_code == 500
+    assert "Invalid stored status value" in resp.json()["detail"]
+
+    resp = client.patch(f"/applications/{bad_date_id}", json={"notes": "called recruiter"})
+    assert resp.status_code == 500
+    assert "Invalid stored deadline value" in resp.json()["detail"]
