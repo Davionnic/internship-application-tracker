@@ -127,6 +127,11 @@ CLOSED_STATUSES = frozenset({Status.offer, Status.rejected, Status.withdrawn})
 
 
 def reject_nul_url(value):
+    if isinstance(value, (bytes, bytearray)):
+        try:
+            value = value.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError("URL must be valid UTF-8") from exc
     if isinstance(value, str):
         if "\x00" in value:
             raise ValueError("NUL characters (\x00) are not allowed")

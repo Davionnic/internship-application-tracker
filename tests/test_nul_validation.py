@@ -111,3 +111,22 @@ def test_urls_reject_port_zero_and_c1_control_characters(client, add_application
     assert client.post(
         f"/applications/{app_row['id']}/contacts", json={"name": "Jane", "linkedin": bad_url}
     ).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "raw_url",
+    [
+        b"https://example.com/a\x00b",
+        bytearray(b"https://example.com:0/job"),
+        b"https://example.com/\xc2\x80path",
+        b"https://example.com/a b",
+    ],
+)
+def test_safe_http_url_rejects_invalid_bytes_inputs(raw_url):
+    from pydantic import TypeAdapter, ValidationError
+
+    from app.schemas import SafeHttpUrl
+
+    adapter = TypeAdapter(SafeHttpUrl)
+    with pytest.raises(ValidationError):
+        adapter.validate_python(raw_url)
