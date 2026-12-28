@@ -116,3 +116,19 @@ def test_due_returns_controlled_500_for_invalid_status_with_valid_deadline(clien
     resp = client.get("/applications/due")
     assert resp.status_code == 500
     assert "Invalid stored status value" in resp.json()["detail"]
+
+
+def test_list_get_and_due_future_return_controlled_500_on_corrupt_rows(client):
+    from app.database import get_connection
+
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO applications (company, role, status, deadline) "
+            "VALUES ('CorruptFuture', 'Intern', 'legacy_bad', '2099-01-01')"
+        )
+        row_id = conn.execute("SELECT id FROM applications WHERE company = 'CorruptFuture'").fetchone()["id"]
+
+    for path in ("/applications", f"/applications/{row_id}", "/applications/due"):
+        resp = client.get(path)
+        assert resp.status_code == 500
+        assert "Invalid stored status value" in resp.json()["detail"]

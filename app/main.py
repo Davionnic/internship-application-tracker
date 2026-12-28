@@ -64,6 +64,29 @@ def row_to_dict(row: sqlite3.Row) -> dict:
     return dict(row)
 
 
+def _validate_application_row(row: sqlite3.Row) -> dict:
+    data = row_to_dict(row)
+    try:
+        Status(data["status"])
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Invalid stored status value for application {data.get('id')}",
+        ) from exc
+    for column in DATE_FIELDS:
+        raw_date = data.get(column)
+        if not raw_date:
+            continue
+        try:
+            date.fromisoformat(raw_date)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Invalid stored {column} value for application {data.get('id')}",
+            ) from exc
+    return data
+
+
 def fetch_or_404(conn: sqlite3.Connection, application_id: int) -> sqlite3.Row:
     row = conn.execute(
         "SELECT * FROM applications WHERE id = ?", (application_id,)
@@ -219,7 +242,7 @@ def list_applications(
     search = q.strip() if q else None
     with get_connection() as conn:
         rows = query_applications(conn, status_filter, search, sort, order, limit=limit, offset=offset)
-        return [row_to_dict(r) for r in rows]
+        return [_validate_application_row(r) for r in rows]
 
 
 # Spreadsheet apps treat a cell that starts with one of these characters as a
@@ -326,8 +349,6 @@ def _compute_due(
                     status_code=500,
                     detail=f"Invalid stored {column} value for application {row['id']}",
                 ) from exc
-            if when > horizon:
-                continue
             try:
                 row_status = Status(row["status"])
             except ValueError as exc:
@@ -335,6 +356,8 @@ def _compute_due(
                     status_code=500,
                     detail=f"Invalid stored status value for application {row['id']}",
                 ) from exc
+            if when > horizon:
+                continue
             item = {
                 "application_id": row["id"],
                 "company": row["company"],
@@ -423,7 +446,7 @@ def list_due(
 @app.get("/applications/{application_id}", response_model=ApplicationOut, tags=["applications"])
 def get_application(application_id: ApplicationId):
     with get_connection() as conn:
-        return row_to_dict(fetch_or_404(conn, application_id))
+        return _validate_application_row(fetch_or_404(conn, application_id))
 
 
 @app.patch("/applications/{application_id}", response_model=ApplicationOut, tags=["applications"])
@@ -437,7 +460,7 @@ def update_application(application_id: ApplicationId, payload: ApplicationUpdate
     with get_connection() as conn:
         fetch_or_404(conn, application_id)
         update_row(conn, "applications", application_id, changes)
-        return row_to_dict(fetch_or_404(conn, application_id))
+        return _validate_application_row(fetch_or_404(conn, application_id))
 
 
 @app.delete("/applications/{application_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["applications"])
