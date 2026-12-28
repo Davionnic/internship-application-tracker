@@ -84,7 +84,14 @@ def test_get_db_path_falls_back_to_default_for_blank_env(monkeypatch, blank_path
 
 @pytest.mark.parametrize(
     "memory_path",
-    [":memory:", ":MEMORY:", "file::memory:?cache=shared", "file:mem?mode=memory"],
+    [
+        ":memory:",
+        ":MEMORY:",
+        ":memory:?cache=shared",
+        "file::memory:?cache=shared",
+        "file:mem?mode=memory",
+        "file:tracker.db?cache=shared",
+    ],
 )
 def test_init_db_rejects_memory_sqlite_path(monkeypatch, memory_path):
     from app.database import init_db
