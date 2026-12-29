@@ -129,6 +129,10 @@ CLOSED_STATUSES = frozenset({Status.offer, Status.rejected, Status.withdrawn})
 
 
 def reject_nul_url(value):
+    from pydantic_core import Url
+
+    if isinstance(value, Url):
+        value = str(value)
     if isinstance(value, (bytes, bytearray)):
         try:
             value = value.decode("utf-8")

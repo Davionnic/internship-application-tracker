@@ -130,3 +130,16 @@ def test_safe_http_url_rejects_invalid_bytes_inputs(raw_url):
     adapter = TypeAdapter(SafeHttpUrl)
     with pytest.raises(ValidationError):
         adapter.validate_python(raw_url)
+
+
+def test_safe_http_url_validates_pydantic_core_url_objects():
+    from pydantic import TypeAdapter, ValidationError
+    from pydantic_core import Url
+
+    from app.schemas import ApplicationCreate, SafeHttpUrl
+
+    adapter = TypeAdapter(SafeHttpUrl)
+    with pytest.raises(ValidationError):
+        adapter.validate_python(Url("https://example.com:0/"))
+    with pytest.raises(ValidationError):
+        ApplicationCreate(company="Acme", role="Intern", link=Url("https://example.com:0/"))
