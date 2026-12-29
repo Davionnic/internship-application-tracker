@@ -99,3 +99,17 @@ def test_init_db_rejects_memory_sqlite_path(monkeypatch, memory_path):
     monkeypatch.setenv("TRACKER_DB_PATH", memory_path)
     with pytest.raises(ValueError, match="not supported"):
         init_db()
+    with pytest.raises(ValueError, match="not supported"):
+        with get_connection():
+            pass
+
+
+def test_init_db_and_get_connection_reject_directory_path(tmp_path, monkeypatch):
+    from app.database import init_db
+
+    monkeypatch.setenv("TRACKER_DB_PATH", str(tmp_path))
+    with pytest.raises(ValueError, match="directory"):
+        init_db()
+    with pytest.raises(ValueError, match="directory"):
+        with get_connection():
+            pass

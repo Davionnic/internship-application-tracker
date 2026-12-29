@@ -48,6 +48,20 @@ def get_db_path() -> str:
     return os.environ.get("TRACKER_DB_PATH", "").strip() or str(DEFAULT_DB_PATH)
 
 
+def _validate_db_path(db_path: str) -> str:
+    lowered = db_path.lower()
+    if lowered.startswith((":memory:", "file:")):
+        raise ValueError(
+            "In-memory ':memory:' and SQLite 'file:' URI database paths are not supported because "
+            "each request opens a new connection without uri=True. Set TRACKER_DB_PATH to a file path instead."
+        )
+    if Path(db_path).is_dir():
+        raise ValueError(
+            f"TRACKER_DB_PATH points to a directory ({db_path!r}). Set it to a SQLite file path instead."
+        )
+    return db_path
+
+
 @contextmanager
 def get_connection() -> Iterator[sqlite3.Connection]:
     """Open a connection, commit or roll back the transaction, then close it.
@@ -57,7 +71,7 @@ def get_connection() -> Iterator[sqlite3.Connection]:
     opens a connection, so the old code left connections open until Python's
     garbage collector happened to free them.
     """
-    conn = sqlite3.connect(get_db_path())
+    conn = sqlite3.connect(_validate_db_path(get_db_path()))
     conn.row_factory = sqlite3.Row
     try:
         # SQLite leaves foreign keys off by default; needed for ON DELETE CASCADE.
@@ -85,13 +99,7 @@ def migrate(conn: sqlite3.Connection) -> None:
 
 
 def init_db() -> None:
-    db_path = get_db_path()
-    lowered = db_path.lower()
-    if lowered.startswith((":memory:", "file:")):
-        raise ValueError(
-            "In-memory ':memory:' and SQLite 'file:' URI database paths are not supported because "
-            "each request opens a new connection without uri=True. Set TRACKER_DB_PATH to a file path instead."
-        )
+    db_path = _validate_db_path(get_db_path())
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     with get_connection() as conn:
         conn.execute(CREATE_TABLE_SQL)
