@@ -117,6 +117,5 @@ def test_init_db_and_get_connection_reject_directory_path(tmp_path, monkeypatch)
     monkeypatch.setenv("TRACKER_DB_PATH", str(tmp_path / "newdir") + "/")
     with pytest.raises(ValueError, match="directory"):
         init_db()
-    with pytest.raises(ValueError, match="directory"):
-        with get_connection():
-            pass
+    with pytest.raises(ValueError, match="directory"), get_connection():
+        pass
