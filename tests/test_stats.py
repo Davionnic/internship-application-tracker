@@ -160,3 +160,24 @@ def test_patch_returns_controlled_500_on_corrupt_stored_row(client):
     resp = client.patch(f"/applications/{bad_date_id}", json={"notes": "called recruiter"})
     assert resp.status_code == 500
     assert "Invalid stored deadline value" in resp.json()["detail"]
+
+
+def test_empty_string_stored_dates_return_controlled_500(client):
+    from app.database import get_connection
+
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO applications (company, role, status, date_applied, deadline) "
+            "VALUES ('EmptyDate', 'Intern', 'applied', '', '')"
+        )
+        row_id = conn.execute(
+            "SELECT id FROM applications WHERE company = 'EmptyDate'"
+        ).fetchone()["id"]
+
+    for path in ("/applications", f"/applications/{row_id}", "/applications/due", "/applications/stats"):
+        resp = client.get(path)
+        assert resp.status_code == 500, path
+        assert "Invalid stored" in resp.json()["detail"]
+    patch_resp = client.patch(f"/applications/{row_id}", json={"notes": "ok"})
+    assert patch_resp.status_code == 500
+    assert "Invalid stored" in patch_resp.json()["detail"]

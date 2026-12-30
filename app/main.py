@@ -75,7 +75,7 @@ def _validate_application_row(row: sqlite3.Row) -> dict:
         ) from exc
     for column in DATE_FIELDS:
         raw_date = data.get(column)
-        if not raw_date:
+        if raw_date is None:
             continue
         try:
             date.fromisoformat(raw_date)
@@ -340,7 +340,7 @@ def _compute_due(
         for item_kind, column in (("deadline", "deadline"), ("follow_up", "follow_up_date")):
             if kind is not None and item_kind != kind.value:
                 continue
-            if not row[column]:
+            if row[column] is None:
                 continue
             try:
                 when = date.fromisoformat(row[column])
@@ -401,7 +401,7 @@ def application_stats():
                 detail=f"Invalid stored status value for application {row['id']}",
             ) from exc
         by_status[status_val] += 1
-        if row["date_applied"]:
+        if row["date_applied"] is not None:
             try:
                 dates.append(date.fromisoformat(row["date_applied"]))
             except (TypeError, ValueError) as exc:
