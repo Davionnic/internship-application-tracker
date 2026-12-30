@@ -1,6 +1,7 @@
 """Internship application tracker API (Day 2)."""
 import csv
 import io
+import re
 import unicodedata
 import sqlite3
 from contextlib import asynccontextmanager
@@ -64,6 +65,24 @@ def row_to_dict(row: sqlite3.Row) -> dict:
     return dict(row)
 
 
+_STRICT_DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def _parse_stored_date(raw_date: object, column: str, app_id: object) -> date:
+    if not isinstance(raw_date, str) or not _STRICT_DATE_RE.fullmatch(raw_date):
+        raise HTTPException(
+            status_code=500,
+            detail=f"Invalid stored {column} value for application {app_id}",
+        )
+    try:
+        return date.fromisoformat(raw_date)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Invalid stored {column} value for application {app_id}",
+        ) from exc
+
+
 def _validate_application_row(row: sqlite3.Row) -> dict:
     data = row_to_dict(row)
     try:
@@ -77,13 +96,7 @@ def _validate_application_row(row: sqlite3.Row) -> dict:
         raw_date = data.get(column)
         if raw_date is None:
             continue
-        try:
-            date.fromisoformat(raw_date)
-        except (TypeError, ValueError) as exc:
-            raise HTTPException(
-                status_code=500,
-                detail=f"Invalid stored {column} value for application {data.get('id')}",
-            ) from exc
+        _parse_stored_date(raw_date, column, data.get("id"))
     return data
 
 
@@ -342,13 +355,7 @@ def _compute_due(
                 continue
             if row[column] is None:
                 continue
-            try:
-                when = date.fromisoformat(row[column])
-            except (TypeError, ValueError) as exc:
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"Invalid stored {column} value for application {row['id']}",
-                ) from exc
+            when = _parse_stored_date(row[column], column, row["id"])
             try:
                 row_status = Status(row["status"])
             except ValueError as exc:
@@ -402,13 +409,7 @@ def application_stats():
             ) from exc
         by_status[status_val] += 1
         if row["date_applied"] is not None:
-            try:
-                dates.append(date.fromisoformat(row["date_applied"]))
-            except (TypeError, ValueError) as exc:
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"Invalid stored date_applied value for application {row['id']}",
-                ) from exc
+            dates.append(_parse_stored_date(row["date_applied"], "date_applied", row["id"]))
 
     total = len(rows)
     withdrawn = by_status[Status.withdrawn]

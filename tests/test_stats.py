@@ -1,6 +1,8 @@
 """Tests for GET /applications/stats summary endpoint."""
 from datetime import date, timedelta
 
+import pytest
+
 
 def test_stats_on_empty_database(client):
     r = client.get("/applications/stats")
@@ -181,3 +183,26 @@ def test_empty_string_stored_dates_return_controlled_500(client):
     patch_resp = client.patch(f"/applications/{row_id}", json={"notes": "ok"})
     assert patch_resp.status_code == 500
     assert "Invalid stored" in patch_resp.json()["detail"]
+
+
+@pytest.mark.parametrize("bad_date", ["20261220", "2026-W51-7"])
+def test_non_canonical_iso_stored_dates_return_controlled_500(client, bad_date):
+    from app.database import get_connection
+
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO applications (company, role, status, date_applied) "
+            "VALUES ('CompactDate', 'Intern', 'applied', ?)",
+            (bad_date,),
+        )
+        row_id = conn.execute(
+            "SELECT id FROM applications WHERE company = 'CompactDate'"
+        ).fetchone()["id"]
+
+    for path in ("/applications", f"/applications/{row_id}", "/applications/stats"):
+        resp = client.get(path)
+        assert resp.status_code == 500, path
+        assert "Invalid stored date_applied value" in resp.json()["detail"]
+    patch_resp = client.patch(f"/applications/{row_id}", json={"notes": "ok"})
+    assert patch_resp.status_code == 500
+    assert "Invalid stored date_applied value" in patch_resp.json()["detail"]
