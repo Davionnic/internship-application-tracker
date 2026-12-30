@@ -55,7 +55,7 @@ def _validate_db_path(db_path: str) -> str:
             "In-memory ':memory:' and SQLite 'file:' URI database paths are not supported because "
             "each request opens a new connection without uri=True. Set TRACKER_DB_PATH to a file path instead."
         )
-    if Path(db_path).is_dir():
+    if db_path.endswith(("/", "\\")) or Path(db_path).is_dir():
         raise ValueError(
             f"TRACKER_DB_PATH points to a directory ({db_path!r}). Set it to a SQLite file path instead."
         )
