@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Query, Response, status
 from fastapi import Path as PathParam
 from fastapi.responses import HTMLResponse, StreamingResponse
 
+from .calendar_export import reminder_calendar
 from .database import get_connection, init_db
 from .schemas import (
     NoNul,
@@ -443,6 +444,32 @@ def list_due(
 ):
     with get_connection() as conn:
         return _compute_due(conn, days=days, kind=kind)
+
+
+@app.get(
+    "/applications/due.ics",
+    response_class=Response,
+    tags=["applications"],
+    responses={200: {"content": {"text/calendar": {}}, "description": "Reminder calendar"}},
+)
+def export_reminders_calendar(
+    days: int = Query(default=7, ge=0, le=365, description="Look-ahead window in days"),
+    kind: DueKind | None = Query(default=None, description="Only deadlines or follow-ups"),
+    include_overdue: bool = Query(default=False, description="Also include past reminders"),
+):
+    """Download an all-day calendar snapshot of active application reminders."""
+    with get_connection() as conn:
+        due = _compute_due(conn, days=days, kind=kind)
+    items = due["overdue"] + due["due_soon"] if include_overdue else due["due_soon"]
+    body = reminder_calendar(items)
+    return Response(
+        content=body,
+        media_type="text/calendar; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="internship-reminders.ics"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.get("/applications/{application_id}", response_model=ApplicationOut, tags=["applications"])

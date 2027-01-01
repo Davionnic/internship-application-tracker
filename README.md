@@ -309,3 +309,25 @@ creation, repeated status updates, migration, rollback and deletion.
 
 To test opening, retrying, and closing the history UI without external packages,
 run `node --test tests/test_dashboard_history.js` (requires Node.js 18+).
+
+## Calendar reminder export
+
+The dashboard links **Download next 7 days (.ics)** and **Download next 30
+days (.ics)** export active deadlines and follow-up dates as all-day reminders
+for calendar apps that import iCalendar files. Closed applications (offer,
+rejected, withdrawn) are excluded, just as in the dashboard. By default, only
+today and future reminders within the selected inclusive horizon are exported.
+
+Use `days` (0–365), `kind` (`deadline` or `follow_up`), and `include_overdue`
+(default false) to choose the reminder snapshot. For example:
+
+```bash
+curl -OJ "http://localhost:8000/applications/due.ics?days=30&kind=deadline"
+curl -OJ "http://localhost:8000/applications/due.ics?days=7&include_overdue=true"
+```
+
+Each event includes the company, role, reminder type, date and current status.
+Events are all-day and marked free, with no invitations or automatic alerts.
+Job URLs, notes and recruiter contacts are not exported. This is a local file
+download, not a calendar subscription or a live sync; importing a new snapshot
+can create duplicates, so use a separate calendar if you need to replace it.
