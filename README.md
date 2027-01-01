@@ -279,3 +279,33 @@ curl -OJ "http://localhost:8000/applications/export.csv?status=interview&sort=de
 ```
 
 Tests for these features are in `tests/test_search_sort_export.py`.
+
+## Application status history
+
+Open **Status history** under an application's badge in the dashboard to review
+when it was created and when its status changed. The same timeline is available
+to API clients:
+
+```bash
+curl http://127.0.0.1:8000/applications/1/history
+```
+
+Each event includes `id`, `application_id`, `previous_status`, `status`, and
+`changed_at` (UTC). Events are ordered chronologically by insertion ID, so
+rapid changes in the same second stay in order. A new application starts with
+a creation event (previous status is null); changing notes or submitting the
+same status does not add an event. Missing applications return 404, and deleting
+an application removes its history.
+
+Existing databases gain the history table and recording triggers on startup
+without changing application rows or guessing old transitions. For applications
+created before the upgrade, the history is initially empty and starts with the
+next genuine status change. The current status remains visible above the
+timeline. No existing application or summary response fields change.
+
+The history and application update are written in the same SQLite transaction
+so a rejected update cannot leave a misleading history entry. Tests cover
+creation, repeated status updates, migration, rollback and deletion.
+
+To test opening, retrying, and closing the history UI without external packages,
+run `node --test tests/test_dashboard_history.js` (requires Node.js 18+).

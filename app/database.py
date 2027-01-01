@@ -37,6 +37,37 @@ CREATE TABLE IF NOT EXISTS contacts (
 )
 """
 
+# Status changes are captured in the same SQLite transaction as the application,
+# including updates from concurrent clients. No historical rows are invented.
+CREATE_STATUS_HISTORY_SQL = """
+CREATE TABLE IF NOT EXISTS application_status_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    application_id INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+    previous_status TEXT,
+    status TEXT NOT NULL,
+    changed_at TEXT NOT NULL DEFAULT (datetime('now'))
+)
+"""
+
+CREATE_STATUS_INSERT_TRIGGER_SQL = """
+CREATE TRIGGER IF NOT EXISTS applications_status_history_insert
+AFTER INSERT ON applications
+BEGIN
+    INSERT INTO application_status_history (application_id, previous_status, status)
+    VALUES (NEW.id, NULL, NEW.status);
+END
+"""
+
+CREATE_STATUS_UPDATE_TRIGGER_SQL = """
+CREATE TRIGGER IF NOT EXISTS applications_status_history_update
+AFTER UPDATE OF status ON applications
+WHEN OLD.status IS NOT NEW.status
+BEGIN
+    INSERT INTO application_status_history (application_id, previous_status, status)
+    VALUES (NEW.id, OLD.status, NEW.status);
+END
+"""
+
 # Columns added after Day 1. Databases created by Day 1 don't have them yet.
 ADDED_APPLICATION_COLUMNS = {
     "deadline": "TEXT",
@@ -96,6 +127,13 @@ def migrate(conn: sqlite3.Connection) -> None:
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_contacts_application_id ON contacts(application_id)"
     )
+    conn.execute(CREATE_STATUS_HISTORY_SQL)
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_status_history_application_id "
+        "ON application_status_history(application_id, id)"
+    )
+    conn.execute(CREATE_STATUS_INSERT_TRIGGER_SQL)
+    conn.execute(CREATE_STATUS_UPDATE_TRIGGER_SQL)
 
 
 def init_db() -> None:

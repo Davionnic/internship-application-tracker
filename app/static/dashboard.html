@@ -52,6 +52,10 @@
     .soon h2 { color: var(--soon); }
     .badge { display: inline-block; padding: 0 .5rem; border-radius: 999px; background: #eef2ff; font-size: .8rem; }
     .table-wrap { overflow-x: auto; }
+    .history { margin-top: .4rem; font-size: .8rem; }
+    .history summary { color: #1d4ed8; cursor: pointer; }
+    .history ol { margin: .4rem 0; padding-left: 1.2rem; min-width: 9rem; }
+    .history li { margin-bottom: .3rem; }
   </style>
 </head>
 <body>
@@ -113,6 +117,44 @@
       const response = await fetch(url);
       if (!response.ok) throw new Error(`${url} returned ${response.status}`);
       return response.json();
+    }
+
+    function statusHistory(applicationId) {
+      const details = el("details", null, "history");
+      details.appendChild(el("summary", "Status history"));
+      const content = el("div", null, "muted");
+      content.setAttribute("aria-live", "polite");
+      details.appendChild(content);
+      let generation = 0;
+      details.addEventListener("toggle", async () => {
+        const request = ++generation;
+        if (!details.open) return;
+        content.textContent = "Loading history...";
+        try {
+          const events = await getJSON(`/applications/${applicationId}/history`);
+          if (request !== generation) return;
+          content.replaceChildren();
+          if (events.length === 0) {
+            content.textContent = "No recorded changes yet. History starts after the upgrade.";
+            return;
+          }
+          const list = el("ol");
+          for (const event of events) {
+            const label = event.previous_status === null
+              ? `Created: ${event.status}`
+              : `${event.previous_status} -> ${event.status}`;
+            const item = el("li", label);
+            item.appendChild(el("div", `${event.changed_at} UTC`, "muted"));
+            list.appendChild(item);
+          }
+          content.appendChild(list);
+        } catch (_) {
+          if (request === generation) {
+            content.textContent = "Could not load history. Close and reopen to retry.";
+          }
+        }
+      });
+      return details;
     }
 
     function kindLabel(kind) {
@@ -212,6 +254,7 @@
           row.appendChild(el("td", a.role));
           const statusCell = el("td");
           statusCell.appendChild(el("span", a.status, "badge"));
+          statusCell.appendChild(statusHistory(a.id));
           row.appendChild(statusCell);
           row.appendChild(el("td", a.date_applied || "—"));
           row.appendChild(el("td", a.deadline || "—"));

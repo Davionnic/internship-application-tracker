@@ -195,6 +195,14 @@ class ApplicationOut(BaseModel):
     updated_at: str
 
 
+class StatusHistoryEvent(BaseModel):
+    id: int
+    application_id: int
+    previous_status: Status | None
+    status: Status
+    changed_at: str = Field(description="UTC time when the status event was recorded")
+
+
 class DueKind(str, Enum):
     deadline = "deadline"
     follow_up = "follow_up"

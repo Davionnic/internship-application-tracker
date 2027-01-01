@@ -29,6 +29,7 @@ from .schemas import (
     SortOrder,
     StatsOut,
     Status,
+    StatusHistoryEvent,
 )
 
 DASHBOARD_FILE = Path(__file__).resolve().parent / "static" / "dashboard.html"
@@ -472,6 +473,36 @@ def delete_application(application_id: ApplicationId):
         conn.execute("DELETE FROM contacts WHERE application_id = ?", (application_id,))
         conn.execute("DELETE FROM applications WHERE id = ?", (application_id,))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.get(
+    "/applications/{application_id}/history",
+    response_model=list[StatusHistoryEvent],
+    tags=["applications"],
+)
+def get_application_history(application_id: ApplicationId):
+    """Return recorded status changes in order, oldest to newest."""
+    with get_connection() as conn:
+        fetch_or_404(conn, application_id)
+        rows = conn.execute(
+            "SELECT id, application_id, previous_status, status, changed_at "
+            "FROM application_status_history WHERE application_id = ? ORDER BY id",
+            (application_id,),
+        ).fetchall()
+
+    events = []
+    for row in rows:
+        try:
+            if row["previous_status"] is not None:
+                Status(row["previous_status"])
+            Status(row["status"])
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Invalid stored status history for application {application_id}",
+            ) from exc
+        events.append(row_to_dict(row))
+    return events
 
 
 # --- Recruiter contacts -----------------------------------------------------
