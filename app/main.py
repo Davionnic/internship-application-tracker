@@ -529,6 +529,11 @@ def get_application_history(application_id: ApplicationId):
                 status_code=500,
                 detail=f"Invalid stored status history for application {application_id}",
             ) from exc
+        if not isinstance(row["changed_at"], str) or not row["changed_at"].strip():
+            raise HTTPException(
+                status_code=500,
+                detail=f"Invalid stored status history for application {application_id}",
+            )
         events.append(row_to_dict(row))
     return events
 

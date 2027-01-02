@@ -97,3 +97,18 @@ def test_upgrade_keeps_legacy_history_empty_and_starts_recording(db_path):
 
     with TestClient(app) as client:
         assert transitions(history(client, 1)) == [("assessment", "interview")]
+
+
+def test_history_returns_controlled_500_on_blank_or_null_changed_at(client, add_application):
+    app_id = add_application()["id"]
+    for bad_ts in ("", "   "):
+        with get_connection() as conn:
+            conn.execute("DELETE FROM application_status_history WHERE application_id = ?", (app_id,))
+            conn.execute(
+                "INSERT INTO application_status_history (application_id, previous_status, status, changed_at) "
+                "VALUES (?, NULL, 'applied', ?)",
+                (app_id, bad_ts),
+            )
+        resp = client.get(f"/applications/{app_id}/history")
+        assert resp.status_code == 500
+        assert f"Invalid stored status history for application {app_id}" in resp.json()["detail"]
