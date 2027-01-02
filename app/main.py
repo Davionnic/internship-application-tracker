@@ -324,7 +324,8 @@ def export_applications_csv(
     writer = csv.writer(buffer, lineterminator="\r\n")
     writer.writerow(CSV_COLUMNS)
     for row in rows:
-        writer.writerow(["" if row[col] is None else csv_safe(row[col]) for col in CSV_COLUMNS])
+        data = _validate_application_row(row)
+        writer.writerow(["" if data[col] is None else csv_safe(data[col]) for col in CSV_COLUMNS])
 
     # UTF-8 BOM so spreadsheet apps such as Excel show accented names correctly.
     body = "\ufeff" + buffer.getvalue()

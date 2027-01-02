@@ -206,3 +206,16 @@ def test_non_canonical_iso_stored_dates_return_controlled_500(client, bad_date):
     patch_resp = client.patch(f"/applications/{row_id}", json={"notes": "ok"})
     assert patch_resp.status_code == 500
     assert "Invalid stored date_applied value" in patch_resp.json()["detail"]
+
+
+def test_export_csv_returns_controlled_500_on_corrupt_row(client):
+    from app.database import get_connection
+
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO applications (company, role, status, date_applied) "
+            "VALUES ('CorruptCsv', 'Intern', 'unknown_status', 'not-a-date')"
+        )
+    resp = client.get("/applications/export.csv")
+    assert resp.status_code == 500
+    assert "Invalid stored" in resp.json()["detail"]
