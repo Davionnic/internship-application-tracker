@@ -144,13 +144,33 @@ def reject_nul_url(value):
         if any(c.isspace() or ord(c) < 0x20 or 0x7F <= ord(c) <= 0x9F for c in value):
             raise ValueError("URLs must not contain whitespace or control characters")
         from urllib.parse import urlparse
+        import ipaddress
+        import re
 
         try:
-            port = urlparse(value).port
+            parsed = urlparse(value)
+            port = parsed.port
         except ValueError as exc:
             raise ValueError("URL has an invalid port") from exc
         if port is not None and not (1 <= port <= 65535):
             raise ValueError("URL port must be between 1 and 65535")
+        if parsed.hostname:
+            try:
+                ipaddress.IPv4Address(parsed.hostname)
+            except ValueError:
+                stripped_host = parsed.hostname.rstrip(".")
+                if not stripped_host:
+                    raise ValueError("URL host must be a valid domain name or IP address")
+                try:
+                    ipaddress.IPv4Address(stripped_host)
+                except ValueError:
+                    if all(
+                        re.match(r"^(?:0[xX][0-9a-fA-F]+|[0-9]+)\Z", part)
+                        for part in stripped_host.split(".")
+                    ):
+                        raise ValueError("URL host must be a valid domain name or IP address")
+                else:
+                    raise ValueError("URL host must be a valid domain name or IP address")
     return value
 
 

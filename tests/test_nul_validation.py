@@ -101,6 +101,11 @@ def test_urls_reject_whitespace_and_control_characters(client, add_application, 
         "https://127.0.0.1:0/",
         "https://example.com:0/job",
         "https://example.com/\x80path",
+        "http://12345/",
+        "http://127.1/",
+        "http://1.2.3/",
+        "http://0x7f000001/",
+        "http://127.0.0.1./",
     ],
 )
 def test_urls_reject_port_zero_and_c1_control_characters(client, add_application, bad_url):
